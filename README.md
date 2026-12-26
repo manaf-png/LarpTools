@@ -1,16 +1,41 @@
 # LarpTools
 
-48 file tools for Windows in one window: video, audio, images, PDF, download and developer tools.
-Everything runs on your PC. No uploads, no account, no watermark on results, no telemetry. The network is used only
-for a download or an update you start yourself.
+**48 file tools for Windows in one app. Free, offline, and nothing leaves your PC.**
 
-Settings has light and dark themes, four colours, a see-through window on Windows 11, and light snow.
+Compress a video, turn a PDF into pictures, clean the location out of your photos or read the text in a screenshot,
+without uploading anything to a website. No account, no watermark, no telemetry. The network is used only for a download
+or an update you start yourself.
 
 ![Home page](docs/home.png)
 
+## Download
+
+Get it from the [Releases page](../../releases). It needs Windows 10 or 11, 64-bit, and everything else is included.
+
+- **Setup**: a normal installation with a Start menu entry. No admin rights needed.
+- **Portable**: one file, nothing to install.
+
+The files are not signed yet, so Windows may say "unknown publisher". The release page explains how to check your
+download. This is a beta: please open an issue if something does not work.
+
+## What it does
+
+| | Tools |
+|---|---|
+| **Video** | compress, convert, trim, resize, mute, GIF, extract audio, speed, merge, rotate, crop, extract frames, reverse, media info |
+| **Audio** | convert, trim, normalize, volume, speed, clean up, merge |
+| **Images** | compress, convert (also from HEIC and AVIF), resize, rotate, crop, remove metadata, GIF, text from images |
+| **PDF** | merge, split, compress, rotate, remove pages, add or remove a password, watermark, page numbers, images to PDF, PDF to images, extract text |
+| **Download** | save videos or their sound from a link |
+| **Developer** | QR code, JSON, Base64, hashes, UUID, URL encoding |
+
+- **Your originals are safe.** Files are never changed or replaced. Results go to `Downloads\LarpTools`.
+- **Made for batches.** Drop in many files or a whole folder. One bad file does not stop the rest.
+- **Looks how you like.** Light and dark, four colours, a see-through window on Windows 11, and light snow.
+
 ![Watermark PDF with a live preview](docs/watermark.png)
 
-## Build
+## Build it yourself
 
 You need Windows 10 or 11 x64 and:
 
@@ -74,5 +99,5 @@ After changing dependencies, run `tools\licences.ps1` to rebuild `THIRD_PARTY.md
 
 ## Licence
 
-LarpTools's own code is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them
+The code of LarpTools itself is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them
 GPL: see [THIRD_PARTY.md](THIRD_PARTY.md).
