@@ -3,10 +3,11 @@ param([switch]$SkipChecks)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-function Invoke-Step([string]$Name, [scriptblock]$Step) {
-    Write-Host "== $Name" -ForegroundColor Cyan
-    & $Step
-    if ($LASTEXITCODE) { throw "$Name failed" }
+# PowerShell ignores case and steps see these parameters, so they must not be called $name.
+function Invoke-Step([string]$StepTitle, [scriptblock]$StepBody) {
+    Write-Host "== $StepTitle" -ForegroundColor Cyan
+    & $StepBody
+    if ($LASTEXITCODE) { throw "$StepTitle failed" }
 }
 
 if (-not (Test-Path bin-tools\ffmpeg\ffmpeg.exe)) { throw 'Run tools\fetch-binaries.ps1 first.' }
