@@ -1,4 +1,4 @@
-# Workbench
+# LarpTools
 
 48 file tools for Windows in one window: video, audio, images, PDF, download and developer tools.
 Everything runs on your PC. No uploads, no account, no watermark on results, no telemetry. The network is used only
@@ -28,10 +28,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 `fetch-binaries.ps1` downloads pinned versions of ffmpeg, yt-dlp, deno, qpdf, ImageMagick and PDFium and checks their
 SHA-256. `build.ps1` runs format, lint and tests, then makes two files in `dist`:
 
-- `Workbench-<version>-setup.exe`, a normal Windows installer with a Start menu entry and an uninstaller. It installs
+- `LarpTools-<version>-setup.exe`, a normal Windows installer with a Start menu entry and an uninstaller. It installs
   for the current user and needs no admin rights.
-- `Workbench-<version>-portable.exe`, the whole app in one file. The first start takes a little longer, because it
-  unpacks its programs to `%LOCALAPPDATA%\Workbench`.
+- `LarpTools-<version>-portable.exe`, the whole app in one file. The first start takes a little longer, because it
+  unpacks its programs to `%LOCALAPPDATA%\LarpTools`.
 
  `-SkipChecks` leaves out the checks.
 
@@ -41,7 +41,7 @@ SHA-256. `build.ps1` runs format, lint and tests, then makes two files in `dist`
 cargo run -p workbench
 ```
 
-Settings and logs are in `%LOCALAPPDATA%\Workbench`. Results go to `Downloads\Workbench\<date>`. Uninstalling keeps
+Settings and logs are in `%LOCALAPPDATA%\LarpTools`. Results go to `Downloads\LarpTools\<date>`. Uninstalling keeps
 both.
 
 Debug builds can save pictures of their own pages, which is handy after a change to the interface:
@@ -71,5 +71,5 @@ After changing dependencies, run `tools\licences.ps1` to rebuild `THIRD_PARTY.md
 
 ## Licence
 
-Workbench's own code is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them
+LarpTools's own code is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them
 GPL: see [THIRD_PARTY.md](THIRD_PARTY.md).

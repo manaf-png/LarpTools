@@ -81,6 +81,6 @@ How the app works and why, where the code alone does not show it.
 ## Portable exe
 
 - `build.ps1` also makes one exe that needs no installation: the app with the bundled programs added to
-  its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\Workbench\components-<version>`,
+  its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\LarpTools\components-<version>`,
   because Windows can only run programs that are files on disk. Later starts use that folder.
-- Settings and logs stay in `%LOCALAPPDATA%\Workbench` for both versions.
+- Settings and logs stay in `%LOCALAPPDATA%\LarpTools` for both versions.

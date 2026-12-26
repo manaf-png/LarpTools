@@ -17,4 +17,4 @@ pub mod win;
 pub use error::{Error, Result};
 
 /// Rename the app here. The window, folders, exe details and installer all read it.
-pub const APP_NAME: &str = "Workbench";
+pub const APP_NAME: &str = "LarpTools";
