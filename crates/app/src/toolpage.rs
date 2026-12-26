@@ -14,7 +14,7 @@ use workbench_core::tool::{
     Input, InputKind, Kind, OptionDef, Options, Output, Preview, Tool as CoreTool, Value, format_size,
     format_time, parse_time, validate,
 };
-use workbench_core::tools::audio;
+use workbench_core::tools::{audio, images};
 use workbench_core::{Error, tools, win};
 
 use crate::state::{State, dialog, post, with};
@@ -743,6 +743,7 @@ impl State {
                 Preview::CropVideo => {
                     preview::frame(&ctx, &path, duration / 3.0, preview::fit(w, h, 960, 720))
                 }
+                Preview::CropImage => images::load(&ctx, &path, (960, 720)).map(|p| p.0),
                 Preview::TrimAudio => {
                     preview::waveform(&ctx, &path, duration, 900).map(|b| preview::draw_wave(&b))
                 }

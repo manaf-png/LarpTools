@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::preview::{self, Picture};
 use crate::probe::probe;
 use crate::tool::{format_size, format_time};
-use crate::tools::{audio_ext, video_ext};
+use crate::tools::{audio_ext, image_ext, images, video_ext};
 
 #[derive(Debug, Clone, Default)]
 pub struct FileInfo {
@@ -39,6 +39,12 @@ pub fn describe(ctx: &Ctx, path: &Path) -> Result<FileInfo> {
             info.thumb =
                 preview::frame(ctx, path, at, preview::fit(v.width, v.height, THUMB.0, THUMB.1)).ok();
         }
+    }
+    if image_ext(path) {
+        let (thumb, size) = images::load(ctx, path, THUMB)?;
+        (info.width, info.height) = size;
+        info.thumb = Some(thumb);
+        parts.push(format!("{} x {}", info.width, info.height));
     }
     info.detail = parts.join("  ·  ");
     Ok(info)

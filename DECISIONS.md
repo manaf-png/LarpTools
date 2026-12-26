@@ -31,3 +31,12 @@ How the app works and why, where the code alone does not show it.
 - HDR clips are converted to normal colour when they are re-encoded to H.264.
 - Reverse Video always works in pieces of about 400 MB of raw frames, so memory stays bounded.
 - Ogg covers are written as a `METADATA_BLOCK_PICTURE` tag, because ffmpeg cannot write them itself.
+
+## Images
+
+- Pictures go to ImageMagick through stdin and stdout, because it reads `%` and `[` in file names as
+  commands. It also means any path length works.
+- ImageMagick can read HEIC but not write it, so tools that keep the file type save HEIC input as JPG.
+- Remove Metadata cuts the private sections out of JPG and PNG files directly, so the pixels are not
+  re-encoded. Only pictures with a rotation tag, and other types, go through ImageMagick.
+- Compressing a PNG means fewer colours (High is lossless), because PNG has no quality setting.

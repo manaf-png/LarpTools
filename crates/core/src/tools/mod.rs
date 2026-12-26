@@ -3,6 +3,7 @@
 pub mod audio;
 pub mod dev;
 pub mod ffmpeg;
+pub mod images;
 pub mod video;
 
 use std::path::Path;
@@ -31,6 +32,14 @@ pub static TOOLS: &[&dyn Tool] = &[
     &audio::Speed,
     &audio::CleanUp,
     &audio::Merge,
+    &images::Compress,
+    &images::Convert,
+    &images::Resize,
+    &images::Rotate,
+    &images::Crop,
+    &images::RemoveMetadata,
+    &images::ToGif,
+    &images::Ocr,
     &dev::HashFiles,
 ];
 
@@ -61,6 +70,10 @@ fn has_ext(path: &Path, list: &[&str]) -> bool {
 
 pub fn video_ext(path: &Path) -> bool {
     has_ext(path, video::EXT)
+}
+
+pub fn image_ext(path: &Path) -> bool {
+    has_ext(path, images::EXT)
 }
 
 pub fn audio_ext(path: &Path) -> bool {
