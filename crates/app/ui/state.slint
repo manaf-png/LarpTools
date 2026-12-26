@@ -59,6 +59,8 @@ export global Tool {
     in property <bool> takes-files;
     in property <bool> takes-text;
     in property <bool> takes-links;
+    in property <bool> has-input;
+    in property <bool> can-retry;
     in property <bool> many;
     in property <bool> ordered;
     in property <string> types;
@@ -93,6 +95,8 @@ export global Tool {
     callback set-text(int, string);
     callback start();
     callback cancel();
+    callback retry();
+    callback generate();
     callback open-result(int);
     callback show-result(int);
     callback copy-result(int);

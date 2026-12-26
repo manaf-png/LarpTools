@@ -15,7 +15,7 @@ lopdf = "0.48.0"
 md-5 = "0.11.0"
 pdfium-render = "0.9.8"
 percent-encoding = "2.3.2"
-qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["arbitrary_precision", "preserve_order"] }
 sha1 = "0.11.0"
@@ -27,4 +27,11 @@ windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_J
 
 [dev-dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
+rqrr = "0.11.0"
 uuid = { version = "1.30.0", features = ["v4"] }
+
+[[bin]]
+name = "fake-ytdlp"
+path = "tests/support/fake_ytdlp.rs"
+test = false
+doc = false

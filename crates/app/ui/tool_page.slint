@@ -288,6 +288,7 @@ component StartBar inherits VerticalLayout {
             enabled: Tool.problem == "";
             clicked => { Tool.start(); }
         }
+        if Tool.can-retry: Button { text: "Retry failed"; clicked => { Tool.retry(); } }
         if Tool.running: Button { text: "Cancel"; min-width: 120px; clicked => { Tool.cancel(); } }
         if !Tool.running: Dim {
             text: Tool.problem != "" ? Tool.problem : Tool.hint;
@@ -365,7 +366,7 @@ export component TextToolPage inherits Rectangle {
             spacing: 14px;
             vertical-stretch: 1;
             min-height: 160px;
-            if Tool.takes-text: VerticalLayout {
+            if Tool.has-input: VerticalLayout {
                 spacing: 8px;
                 horizontal-stretch: 1;
                 HorizontalLayout {
@@ -395,6 +396,7 @@ export component TextToolPage inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     Label { text: "Result"; font-weight: 600; horizontal-stretch: 1; }
+                    if !Tool.has-input: Button { text: "Generate again"; clicked => { Tool.generate(); } }
                     Button { text: "Copy"; enabled: Tool.has-output-text; clicked => { Tool.copy-output(); } }
                     Button { text: Tool.preview == PreviewKind.picture ? "Save PNG" : "Save"; enabled: Tool.has-output-text; clicked => { Tool.save-output(0); } }
                     if Tool.preview == PreviewKind.picture: Button { text: "Save SVG"; enabled: Tool.has-output-text; clicked => { Tool.save-output(1); } }

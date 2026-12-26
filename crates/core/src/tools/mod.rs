@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod dev;
+pub mod download;
 pub mod ffmpeg;
 pub mod images;
 pub mod pdf;
@@ -53,7 +54,13 @@ pub static TOOLS: &[&dyn Tool] = &[
     &pdf::FromImages,
     &pdf::ToImages,
     &pdf::ExtractText,
+    &download::Download,
+    &dev::Qr,
+    &dev::Json,
+    &dev::Base64,
     &dev::HashFiles,
+    &dev::Uuids,
+    &dev::UrlCode,
 ];
 
 pub fn find(id: &str) -> Option<&'static dyn Tool> {

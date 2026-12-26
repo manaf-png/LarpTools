@@ -14,7 +14,7 @@ use workbench_core::tool::{
     Input, InputKind, Kind, OptionDef, Options, Output, Preview, Tool as CoreTool, Value, format_size,
     format_time, parse_time, validate,
 };
-use workbench_core::tools::{audio, images, pdf};
+use workbench_core::tools::{audio, download, images, pdf};
 use workbench_core::{Error, tools, win};
 
 use crate::state::{State, dialog, post, with};
@@ -115,7 +115,10 @@ fn parse_color(s: &str) -> Color {
 impl ToolState {
     pub fn new(tool: &'static dyn CoreTool, saved: Option<&Options>) -> Self {
         let defs = tool.options();
-        let options = Options::load(&defs, saved);
+        let mut options = Options::load(&defs, saved);
+        if tool.info().input == InputKind::Links {
+            options.set("playlist", Value::Toggle(false)); // belongs to the last link, not to the user
+        }
         Self {
             tool,
             defs,
@@ -140,7 +143,16 @@ impl ToolState {
     }
 
     fn is_text(&self) -> bool {
-        matches!(self.tool.info().input, InputKind::Text { .. })
+        matches!(self.tool.info().input, InputKind::Text { .. } | InputKind::Generate)
+    }
+
+    /// A text tool with nothing in it yet.
+    fn is_empty_text(&self) -> bool {
+        let info = self.tool.info();
+        matches!(info.input, InputKind::Text { .. })
+            && info.preview != Preview::Qr
+            && self.input.files.is_empty()
+            && self.input.text.is_empty()
     }
 
     pub fn cancel(&self) {
@@ -162,7 +174,7 @@ impl ToolState {
             }
         }
         // A text tool that is still empty is not a mistake.
-        if self.is_text() && self.input.files.is_empty() && self.input.text.is_empty() {
+        if self.is_empty_text() {
             return String::new();
         }
         validate(self.tool, &self.input, &self.options).err().unwrap_or_default()
@@ -241,9 +253,16 @@ impl ToolState {
         let row = |p: &PathBuf| {
             let status = self.rows.get(p).cloned().unwrap_or_default();
             let info = self.infos.get(p);
-            let icon = if tools::audio_ext(p) { "\u{E8D6}" } else { "\u{E7C3}" };
+            let link = self.tool.info().input == InputKind::Links;
+            let icon = match p {
+                _ if link => "\u{E774}",
+                p if tools::audio_ext(p) => "\u{E8D6}",
+                _ => "\u{E7C3}",
+            };
+            let file_name = p.file_name().unwrap_or_default().to_string_lossy();
+            let name = info.and_then(|i| i.title.as_deref()).unwrap_or(&file_name);
             FileRow {
-                name: p.file_name().unwrap_or_default().to_string_lossy().as_ref().into(),
+                name: name.into(),
                 detail: info.map_or("Reading...", |i| i.detail.as_str()).into(),
                 icon: icon.into(),
                 thumb: self.thumbs.get(p).cloned().unwrap_or_default(),
@@ -296,8 +315,12 @@ impl State {
         g.set_description(info.description.into());
         g.set_icon(info.icon.into());
         g.set_takes_text(t.is_text());
+        g.set_has_input(matches!(info.input, InputKind::Text { .. }));
         g.set_takes_links(info.input == InputKind::Links);
-        g.set_takes_files(!matches!(info.input, InputKind::Links | InputKind::Text { files: false }));
+        g.set_takes_files(!matches!(
+            info.input,
+            InputKind::Links | InputKind::Generate | InputKind::Text { files: false }
+        ));
         g.set_many(!matches!(info.input, InputKind::One));
         g.set_ordered(matches!(info.input, InputKind::Combine { .. }));
         g.set_types(info.extensions.join(", ").into());
@@ -337,6 +360,7 @@ impl State {
                 folder: d.path.is_dir(),
             })
             .collect();
+        g.set_can_retry(t.job.is_none() && t.rows.values().any(|r| r.state == RowState::Failed));
         g.set_results(ModelRc::new(VecModel::from(results)));
         self.refresh_progress();
         self.refresh_preview();
@@ -396,6 +420,13 @@ impl State {
         let bins = self.bins.clone();
         let Some(t) = self.cur() else { return };
         if t.job.is_some() {
+            return;
+        }
+        if t.tool.info().input == (InputKind::Text { files: false }) {
+            if let Some(p) = paths.first() {
+                t.load_text(p);
+            }
+            self.show_tool();
             return;
         }
         let info = t.tool.info();
@@ -481,6 +512,74 @@ impl State {
         }
     }
 
+    pub fn look_up(&mut self) {
+        let bins = self.bins.clone();
+        let text = self.ui.global::<Tool>().get_links();
+        let Some(t) = self.cur() else { return };
+        let id = t.tool.info().id;
+        let links = match download::parse_links(&text) {
+            Ok(links) => links,
+            Err(e) => {
+                (t.status, t.status_bad) = (e, true);
+                self.refresh();
+                return;
+            }
+        };
+        (t.status, t.status_bad) = (String::new(), false);
+        t.results.clear();
+        self.ui.global::<Tool>().set_looking_up(true);
+        self.refresh();
+        std::thread::spawn(move || {
+            let ctx = Ctx::quiet(bins);
+            for link in links {
+                let found = download::look_up(&ctx, &link);
+                post(move |s| s.looked_up(id, &link, found));
+            }
+            post(|s| s.ui.global::<Tool>().set_looking_up(false));
+        });
+    }
+
+    fn looked_up(&mut self, id: &'static str, link: &str, found: workbench_core::Result<download::Found>) {
+        let Some(t) = self.tools.get_mut(id) else { return };
+        match found {
+            Ok(f) => {
+                let path = PathBuf::from(link);
+                let detail = match f.playlist {
+                    Some(n) => format!("Playlist  ·  {n} videos"),
+                    None if f.duration > 0.0 => format_time(f.duration),
+                    None => "Video".into(),
+                };
+                if let Some(p) = &f.thumb {
+                    t.thumbs.insert(path.clone(), image(p));
+                }
+                if f.playlist.is_some() {
+                    t.options.set("playlist", Value::Toggle(true));
+                }
+                let info = FileInfo { title: Some(f.title), detail, ..FileInfo::default() };
+                t.infos.insert(path.clone(), info);
+                t.rows.remove(&path);
+                if !t.input.files.contains(&path) {
+                    t.input.files.push(path);
+                }
+                let g = self.ui.global::<Tool>();
+                let rest: Vec<_> =
+                    g.get_links().lines().filter(|l| l.trim() != link).map(str::to_string).collect();
+                g.set_links(rest.join("\n").trim().into());
+            }
+            Err(e) => (t.status, t.status_bad) = (format!("{link}: {e}"), true),
+        }
+        self.refresh();
+    }
+
+    /// Runs the failed files again and leaves the finished ones alone.
+    fn retry(&mut self) {
+        let Some(t) = self.cur().filter(|t| t.job.is_none()) else { return };
+        let id = t.tool.info().id;
+        let rows = std::mem::take(&mut t.rows);
+        t.input.files.retain(|f| rows.get(f).is_none_or(|r| r.state != RowState::Done));
+        self.start_job(id, true);
+    }
+
     fn edit_files(&mut self, f: impl FnOnce(&mut Vec<PathBuf>)) {
         let Some(t) = self.cur().filter(|t| t.job.is_none()) else { return };
         f(&mut t.input.files);
@@ -534,12 +633,7 @@ impl State {
         let (tool, input, options, live) = (t.tool, t.input.clone(), t.options.clone(), t.live.clone());
         let id = tool.info().id;
         let is_text = t.is_text();
-        if is_text
-            && input.files.is_empty()
-            && input.text.is_empty()
-            && tool.info().preview != Preview::Qr
-            && id != "uuid"
-        {
+        if t.is_empty_text() {
             t.out_text = None;
             t.save.clear();
             t.note.clear();
@@ -982,6 +1076,23 @@ fn run_text(
 }
 
 impl ToolState {
+    fn load_text(&mut self, path: &Path) {
+        const LIMIT: u64 = 5 << 20;
+        let text = std::fs::metadata(path)
+            .and_then(|m| if m.len() > LIMIT { Ok(None) } else { std::fs::read(path).map(Some) });
+        match text.map(|b| b.map(String::from_utf8)) {
+            Ok(Some(Ok(text))) => self.input.text = text,
+            Ok(Some(Err(_))) => {
+                (self.status, self.status_bad) = ("This file is not text (UTF-8).".into(), true)
+            }
+            Ok(None) => {
+                (self.status, self.status_bad) =
+                    ("This file is too long to edit here. The limit is 5 MB.".into(), true)
+            }
+            Err(e) => (self.status, self.status_bad) = (Error::from(e).to_string(), true),
+        }
+    }
+
     /// Pages in the "pages" option, sorted. Empty while the text is not valid.
     fn picked_pages(&self) -> Vec<u32> {
         let count = self.preview.pages.len() as u32;
@@ -1012,7 +1123,8 @@ impl ToolState {
         let (w, h) = match self.crop_aspect() {
             Some(a) if a < 1.0 => (a, 1.0),
             Some(a) => (1.0, 1.0 / a),
-            None => (1.0, 1.0),
+            // A little inside the picture, so there is something to drag.
+            None => (0.8, 0.8),
         };
         self.preview.crop = [(1.0 - w) / 2.0, (1.0 - h) / 2.0, w, h];
         self.crop_to_options();
@@ -1318,6 +1430,9 @@ pub fn wire(ui: &MainWindow) {
             }
         });
     });
+    g.on_retry(|| with(State::retry));
+    g.on_look_up(|| with(State::look_up));
+    g.on_generate(|| with(State::changed));
     g.on_cancel(|| {
         with(|s| {
             if let Some(t) = s.cur() {

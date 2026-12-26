@@ -103,8 +103,8 @@ impl JobQueue {
 
 fn run_job<F: Fn(JobEvent) + Send + Sync + 'static>(job: Job, cancel: &Cancel, on_event: &Arc<F>) {
     let Job { tool, input, options, out, bins } = job;
-    let each =
-        matches!(tool.info().input, InputKind::Each | InputKind::Text { .. }) && !input.files.is_empty();
+    let each = matches!(tool.info().input, InputKind::Each | InputKind::Text { .. } | InputKind::Links)
+        && !input.files.is_empty();
     let runs: Vec<Input> = if each {
         let one = |f: &std::path::PathBuf| Input { files: vec![f.clone()], ..input.clone() };
         input.files.iter().map(one).collect()

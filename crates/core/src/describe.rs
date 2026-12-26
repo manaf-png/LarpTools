@@ -12,6 +12,8 @@ use crate::tools::{audio_ext, image_ext, images, pdf, pdf_ext, video_ext};
 #[derive(Debug, Clone, Default)]
 pub struct FileInfo {
     pub size: u64,
+    /// Shown instead of the file name, for links.
+    pub title: Option<String>,
     /// Such as "0:12 · 1920 x 1080".
     pub detail: String,
     pub thumb: Option<Picture>,

@@ -56,7 +56,9 @@ pub enum InputKind {
     Combine { min: usize },
     /// Text in a two-pane page. `files` also allows files.
     Text { files: bool },
-    /// Links that are looked up first.
+    /// A result pane only, for tools that need no input.
+    Generate,
+    /// Links that are looked up first. They travel in `Input::files`.
     Links,
 }
 
@@ -117,7 +119,10 @@ impl ToolInfo {
 
     pub fn accepts(&self, path: &std::path::Path) -> bool {
         match self.input {
-            InputKind::Text { files: false } | InputKind::Links => false,
+            InputKind::Generate => false,
+            InputKind::Links => path.to_str().is_some_and(crate::tools::download::is_link),
+            // Only its text can be loaded, so an empty list means none here.
+            InputKind::Text { files: false } if self.extensions.is_empty() => false,
             _ if self.extensions.is_empty() => true,
             _ => path.extension().is_some_and(|e| self.extensions.iter().any(|x| e.eq_ignore_ascii_case(x))),
         }
@@ -216,7 +221,6 @@ pub trait Tool: Send + Sync {
 /// The checks every tool shares, then the tool's own.
 pub fn validate(tool: &dyn Tool, input: &Input, options: &Options) -> std::result::Result<(), String> {
     let n = input.files.len();
-    let has_text = !input.text.trim().is_empty();
     match tool.info().input {
         InputKind::One if n != 1 => return Err("Add one file to start.".into()),
         InputKind::Each if n == 0 => return Err("Add at least one file to start.".into()),
@@ -226,7 +230,6 @@ pub fn validate(tool: &dyn Tool, input: &Input, options: &Options) -> std::resul
                 _ => format!("Add at least {min} files to start."),
             });
         }
-        InputKind::Links if !has_text => return Err("Paste a link and look it up first.".into()),
         _ => {}
     }
     if let Some(bad) = input.files.iter().find(|f| !tool.info().accepts(f)) {
