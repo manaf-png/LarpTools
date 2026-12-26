@@ -71,6 +71,16 @@ pub fn maybe_start(ui: &MainWindow) {
             }
         } else if step == "contrast" {
             ui.global::<crate::Theme>().set_high_contrast(true);
+        } else if let Some(n) = step.strip_prefix("tab:") {
+            for _ in 0..n.parse().unwrap_or(1) {
+                let text: slint::SharedString = slint::platform::Key::Tab.into();
+                ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+                ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+            }
+            pending = Some("tab".into());
+        } else if step == "close" {
+            ui.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            pending = Some("close".into());
         } else if step == "away" {
             with(|s| s.focused = false);
         } else if step == "toasts" {

@@ -416,7 +416,27 @@ impl State {
 
     // ---- Files ----
 
+    /// Adds files and the contents of folders. Folders are read on a worker, they can be huge.
     pub fn add_files(&mut self, paths: Vec<PathBuf>) {
+        let Some(id) = self.current else { return };
+        if !paths.iter().any(|p| p.is_dir()) {
+            self.add_plain_files(paths);
+            return;
+        }
+        std::thread::spawn(move || {
+            let mut all = Vec::new();
+            for p in paths {
+                if p.is_dir() { walk(&p, &mut all, 8) } else { all.push(p) }
+            }
+            post(move |s| {
+                if s.current == Some(id) {
+                    s.add_plain_files(all);
+                }
+            });
+        });
+    }
+
+    fn add_plain_files(&mut self, paths: Vec<PathBuf>) {
         let bins = self.bins.clone();
         let Some(t) = self.cur() else { return };
         if t.job.is_some() {
@@ -430,10 +450,7 @@ impl State {
             return;
         }
         let info = t.tool.info();
-        let mut all = Vec::new();
-        for p in paths {
-            if p.is_dir() { walk(&p, &mut all, 8) } else { all.push(p) }
-        }
+        let mut all = paths;
         let count = all.len();
         all.retain(|p| info.accepts(p));
         let skipped = count - all.len();
@@ -613,6 +630,9 @@ impl State {
             }
         }
         t.crop_from_options(def.id);
+        // Kept in memory now, written to disk on Start and on exit. Never passwords.
+        let (id, keep) = (t.tool.info().id, t.options.savable(&t.defs));
+        self.settings.options.insert(id.into(), keep);
         self.refresh();
         self.changed();
     }

@@ -167,3 +167,39 @@ fn shell_objects_for_dragging_files_out() {
     assert!(win::downloads_dir().unwrap().is_absolute());
     assert_eq!(win::local_date().len(), 10);
 }
+
+#[test]
+fn the_queue_keeps_its_limit() {
+    let d = Dir::new();
+    let src = d.video("a.mp4", "160x120", 1);
+    let tool = tools::find("rotate-video").unwrap();
+    let queue = JobQueue::new(2);
+    let (tx, rx) = mpsc::channel();
+    for _ in 0..5 {
+        let tx = tx.clone();
+        let job = Job {
+            tool,
+            input: Input::files([src.clone()]),
+            options: defaults(tool),
+            out: OutputDir::Fixed(d.out()),
+            bins: Bins::locate(),
+        };
+        queue.submit(job, move |e| match e {
+            JobEvent::Started => tx.send(1).unwrap(),
+            JobEvent::FileDone { result, .. } => assert!(result.is_ok()),
+            JobEvent::Finished { .. } => tx.send(-1).unwrap(),
+            JobEvent::Progress { .. } => {}
+        });
+    }
+    drop(tx);
+    let (mut now, mut top, mut done) = (0, 0, 0);
+    for change in rx {
+        now += change;
+        top = top.max(now);
+        done += i32::from(change < 0);
+    }
+    assert_eq!((done, now), (5, 0));
+    // The slot is given back a moment before "finished" is sent, so one extra start can overlap.
+    assert!((2..=3).contains(&top), "{top}");
+    assert_eq!(std::fs::read_dir(d.out()).unwrap().count(), 5);
+}

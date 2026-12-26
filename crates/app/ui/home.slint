@@ -1,5 +1,5 @@
-import { ScrollView } from "std-widgets.slint";
-import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton, Page } from "theme.slint";
 import { App, Card, Section } from "state.slint";
 
 component CardView inherits Panel {
@@ -53,7 +53,7 @@ export component HomePage inherits Rectangle {
     in property <string> title;
     in property <bool> show-section-titles;
     // Search results are one section, so the running index is just the card index.
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 28px;
             padding-right: 32px;

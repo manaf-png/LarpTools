@@ -14,7 +14,7 @@ use workbench_core::ctx::{Bins, Ctx};
 use workbench_core::jobs::JobQueue;
 use workbench_core::output::OutputDir;
 use workbench_core::settings::{Settings, Theme as ThemeChoice, Window};
-use workbench_core::tool::{Category, Tool as CoreTool};
+use workbench_core::tool::{Category, InputKind, Tool as CoreTool};
 use workbench_core::{APP_NAME, process, tools, win};
 
 use crate::toolpage::ToolState;
@@ -278,10 +278,10 @@ impl State {
 
     fn take_drop(&mut self) {
         let files = std::mem::take(&mut self.dropped);
-        let fits = self
-            .current
-            .and_then(tools::find)
-            .is_some_and(|t| files.iter().any(|f| f.is_dir() || t.info().accepts(f)));
+        let fits = self.current.and_then(tools::find).is_some_and(|t| {
+            let text = t.info().input == InputKind::Text { files: false };
+            text || files.iter().any(|f| f.is_dir() || t.info().accepts(f))
+        });
         if fits {
             self.add_files(files);
         } else {

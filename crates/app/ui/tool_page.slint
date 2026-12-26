@@ -1,5 +1,5 @@
-import { Button, ComboBox, LineEdit, Slider, Switch, ScrollView, TextEdit, ProgressIndicator, Spinner } from "std-widgets.slint";
-import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+import { ScrollView, ProgressIndicator, Spinner } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton, Page, Button, ComboBox, LineEdit, Slider, Switch, TextEdit } from "theme.slint";
 import { App, Tool, Opt, OptKind, FileRow, RowState, PreviewKind } from "state.slint";
 import { PreviewArea } from "previews.slint";
 
@@ -307,7 +307,7 @@ component StartBar inherits VerticalLayout {
 }
 
 export component FileToolPage inherits Rectangle {
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 24px;
             padding-right: 32px;

@@ -1,4 +1,46 @@
-import { Palette } from "std-widgets.slint";
+import { Palette, Button as StdButton, ComboBox as StdComboBox, LineEdit as StdLineEdit, Slider as StdSlider, Switch as StdSwitch, TextEdit as StdTextEdit, ScrollView } from "std-widgets.slint";
+
+// The control that just got keyboard focus, so the page can scroll to it.
+export global Focus {
+    out property <length> y;
+    out property <length> h;
+    out property <int> tick;
+    public function show(y: length, h: length) {
+        root.y = y;
+        root.h = h;
+        root.tick += 1;
+    }
+}
+
+export component Page inherits ScrollView {
+    property <int> tick: Focus.tick;
+    changed tick => {
+        if (Focus.y < self.absolute-position.y + 8px) {
+            self.content-y = min(0px, self.content-y + self.absolute-position.y + 24px - Focus.y);
+        } else if (Focus.y + Focus.h > self.absolute-position.y + self.height - 8px) {
+            self.content-y -= Focus.y + Focus.h + 24px - self.absolute-position.y - self.height;
+        }
+    }
+}
+
+export component Button inherits StdButton {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
+export component ComboBox inherits StdComboBox {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
+export component LineEdit inherits StdLineEdit {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
+export component Slider inherits StdSlider {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
+export component Switch inherits StdSwitch {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
+export component TextEdit inherits StdTextEdit {
+    changed has-focus => { if (self.has-focus) { Focus.show(self.absolute-position.y, self.height); } }
+}
 
 export global Theme {
     // Set from Rust: "Segoe Fluent Icons" on Windows 11, "Segoe MDL2 Assets" on Windows 10.
@@ -45,6 +87,7 @@ export component Dim inherits Text {
 // Drawn around whatever has keyboard focus.
 export component FocusRing inherits Rectangle {
     in property <bool> shown;
+    changed shown => { if (self.shown) { Focus.show(self.absolute-position.y, self.height); } }
     border-width: shown ? 2px : 0px;
     border-color: Theme.focus;
     border-radius: 7px;

@@ -1,5 +1,5 @@
-import { Button, ComboBox, Switch, ScrollView, SpinBox, TextEdit, AboutSlint } from "std-widgets.slint";
-import { Theme, Icon, Label, Dim, Panel } from "theme.slint";
+import { SpinBox, AboutSlint } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, Panel, Page, Button, ComboBox, Switch, TextEdit } from "theme.slint";
 import { App, Prefs } from "state.slint";
 
 component Row inherits HorizontalLayout {
@@ -26,7 +26,7 @@ component Group inherits Panel {
 }
 
 export component SettingsPage inherits Rectangle {
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 28px;
             padding-right: 32px;
