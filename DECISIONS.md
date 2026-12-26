@@ -98,3 +98,5 @@ How the app works and why, where the code alone does not show it.
 - Split PDF cuts equal parts in one qpdf run. It was one run per page.
 - H.264 stays on the processor. The graphics card is about five times faster, but the same settings give
   a different size and quality, so that would have to be a choice for the user.
+- The exe does not declare the UTF-8 code page. Nothing needs it, and on a fresh Windows the file window sometimes
+  hung while listing PDFs with it (1 of 4 runs, 0 of 4 without). The link is likely, not proven.
