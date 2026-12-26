@@ -792,3 +792,20 @@ pub fn save_text(out: Pending, text: &str) -> Result<PathBuf> {
     std::fs::write(out.path(), text)?;
     out.commit()
 }
+
+/// A picture as an upright RGB JPG. A plain JPG is passed on as it is, so nothing is lost.
+pub fn jpeg_for_pdf(ctx: &Ctx, path: &Path) -> Result<(Vec<u8>, u32, u32)> {
+    let s = Source::open(ctx, path)?;
+    let (w, h) = (s.meta.width, s.meta.height);
+    let plain = s.meta.format == "jpeg" && !s.meta.cmyk && found(ctx, &s)?.1;
+    if plain && let Some(jpg) = clean_jpeg(&s.data) {
+        return Ok((jpg, w, h));
+    }
+    let mut ops = vec!["-background", "white", "-alpha", "remove", "-alpha", "off"];
+    ops.extend(["-quality", "93", "-sampling-factor", "4:4:4"]);
+    if s.meta.cmyk {
+        ops.extend(["-colorspace", "sRGB"]);
+    }
+    let jpg = magick(ctx, "-[0]", &s.data, &[&["-auto-orient"], &ops[..]].concat(), "jpg")?;
+    Ok((jpg, w, h))
+}

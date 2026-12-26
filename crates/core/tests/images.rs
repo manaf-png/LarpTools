@@ -205,7 +205,7 @@ fn avif_opens_and_heic_type_is_accepted() {
     let odd = d.0.join("日本 100%.avif");
     std::fs::rename(avif, &odd).unwrap();
     assert_eq!(corners(&d.one("convert-images", &odd, |_| {})), "rgbw");
-    let info = describe(&d.ctx(), &odd).unwrap();
+    let info = describe(&d.ctx(), &odd, None).unwrap();
     assert_eq!((info.width, info.height), (80, 60));
     assert!(info.thumb.is_some());
     assert!(workbench_core::tools::accepting(Path::new("IMG_1.HEIC")).len() >= 7);
@@ -250,7 +250,7 @@ fn rotation_tag_is_applied_first() {
     let out = d.one("rotate-images", &phone, |_| {});
     assert_eq!((corners(&out).as_str(), image::image_dimensions(&out).unwrap()), ("wbgr", (80, 60)));
     assert!(ask(&out, "%[orientation]").contains("TopLeft"), "{}", ask(&out, "%[orientation]"));
-    let info = describe(&d.ctx(), &phone).unwrap();
+    let info = describe(&d.ctx(), &phone, None).unwrap();
     assert_eq!((info.width, info.height), (60, 80));
 }
 

@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use crate::ctx::Ctx;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::preview::{self, Picture};
 use crate::probe::probe;
 use crate::tool::{format_size, format_time};
-use crate::tools::{audio_ext, image_ext, images, video_ext};
+use crate::tools::{audio_ext, image_ext, images, pdf, pdf_ext, video_ext};
 
 #[derive(Debug, Clone, Default)]
 pub struct FileInfo {
@@ -18,13 +18,14 @@ pub struct FileInfo {
     pub duration: f64,
     pub width: u32,
     pub height: u32,
+    pub pages: u32,
     /// A PDF that needs a password.
     pub locked: bool,
 }
 
 const THUMB: (u32, u32) = (136, 104);
 
-pub fn describe(ctx: &Ctx, path: &Path) -> Result<FileInfo> {
+pub fn describe(ctx: &Ctx, path: &Path, password: Option<&str>) -> Result<FileInfo> {
     let size = std::fs::metadata(path)?.len();
     let mut info = FileInfo { size, ..FileInfo::default() };
     let mut parts = vec![format_size(size)];
@@ -45,6 +46,22 @@ pub fn describe(ctx: &Ctx, path: &Path) -> Result<FileInfo> {
         (info.width, info.height) = size;
         info.thumb = Some(thumb);
         parts.push(format!("{} x {}", info.width, info.height));
+    }
+    if pdf_ext(path) {
+        info.locked = password.is_some();
+        match pdf::describe(ctx, path, password, THUMB) {
+            Ok((pages, thumb)) => {
+                info.pages = pages;
+                info.thumb = Some(thumb);
+                parts.push(if pages == 1 { "1 page".into() } else { format!("{pages} pages") });
+            }
+            Err(Error::PasswordNeeded) => {
+                info.locked = true;
+                parts.push("needs a password".into());
+            }
+            Err(Error::WrongPassword) => parts.push("the password is not right yet".into()),
+            Err(e) => return Err(e),
+        }
     }
     info.detail = parts.join("  ·  ");
     Ok(info)

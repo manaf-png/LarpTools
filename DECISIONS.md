@@ -40,3 +40,16 @@ How the app works and why, where the code alone does not show it.
 - Remove Metadata cuts the private sections out of JPG and PNG files directly, so the pixels are not
   re-encoded. Only pictures with a rotation tag, and other types, go through ImageMagick.
 - Compressing a PNG means fewer colours (High is lossless), because PNG has no quality setting.
+
+## PDF
+
+- All qpdf arguments go through stdin (`qpdf @-`), so passwords and file names never show in the
+  process list.
+- qpdf does not merge bookmarks, so they are read with PDFium and written back with `lopdf`.
+- Add Password sets a random owner password that nobody sees. If it were the same as the open
+  password, the printing and copying limits would never apply.
+- Watermark, Page Numbers and Compress save an unprotected copy when the input had a password, and the
+  result says so.
+- Watermark text covers Latin, Greek and Cyrillic. Other scripts are refused with a clear message,
+  because they need fonts and shaping that PDFium does not do.
+- Compress PDF leaves CMYK, indexed, JPEG 2000 and fax images as they are.

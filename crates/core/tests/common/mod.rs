@@ -173,3 +173,35 @@ pub fn pitch(d: &Dir, path: &Path, at: f64) -> f64 {
     let ups = left.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
     ups as f64 / (left.len() as f64 / 44_100.0)
 }
+
+/// A PDF with one line of text per page and a bookmark for each page.
+pub fn pdf(d: &Dir, name: &str, pages: u32, word: &str) -> PathBuf {
+    use lopdf::{Bookmark, Document, Object, Stream, dictionary};
+    let mut doc = Document::with_version("1.5");
+    let tree = doc.new_object_id();
+    let font =
+        doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+    let mut kids: Vec<Object> = Vec::new();
+    for n in 1..=pages {
+        let text = format!("BT /F1 24 Tf 72 700 Td ({word} {n}) Tj ET");
+        let body = doc.add_object(Stream::new(dictionary! {}, text.into_bytes()));
+        let page = doc.add_object(dictionary! {
+            "Type" => "Page", "Parent" => tree, "Contents" => body,
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+            "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+        });
+        kids.push(page.into());
+        doc.add_bookmark(Bookmark::new(format!("{word} mark {n}"), [0.0; 3], 0, page), None);
+    }
+    let count = i64::from(pages);
+    doc.objects.insert(
+        tree,
+        Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }),
+    );
+    let outline = doc.build_outline().unwrap();
+    let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => tree, "Outlines" => outline });
+    doc.trailer.set("Root", root);
+    let path = d.0.join(name);
+    doc.save(&path).unwrap();
+    path
+}

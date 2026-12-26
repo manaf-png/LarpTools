@@ -14,11 +14,13 @@ use workbench_core::tool::{
     Input, InputKind, Kind, OptionDef, Options, Output, Preview, Tool as CoreTool, Value, format_size,
     format_time, parse_time, validate,
 };
-use workbench_core::tools::{audio, images};
+use workbench_core::tools::{audio, images, pdf};
 use workbench_core::{Error, tools, win};
 
 use crate::state::{State, dialog, post, with};
-use crate::{FileRow, MainWindow, Opt, OptKind, PreviewKind, ResultRow, RowState, Tool, player, sync};
+use crate::{
+    FileRow, MainWindow, Opt, OptKind, PageThumb, PreviewKind, ResultRow, RowState, Tool, player, sync,
+};
 
 #[derive(Default, Clone)]
 struct RowStatus {
@@ -53,6 +55,7 @@ struct PreviewState {
     end: f64,
     position: f64,
     crop: [f64; 4],
+    pages: Vec<Image>,
     player: Option<Cancel>,
     /// Cancels the last background picture request.
     load: Cancel,
@@ -84,6 +87,7 @@ pub struct ToolState {
 struct Models {
     files: Rc<VecModel<FileRow>>,
     options: Rc<VecModel<Opt>>,
+    pages: Rc<VecModel<PageThumb>>,
 }
 
 thread_local! {
@@ -91,6 +95,7 @@ thread_local! {
     static MODELS: std::cell::RefCell<Models> = std::cell::RefCell::new(Models {
         files: Rc::default(),
         options: Rc::default(),
+        pages: Rc::default(),
     });
 }
 
@@ -298,9 +303,10 @@ impl State {
         g.set_types(info.extensions.join(", ").into());
         g.set_input_text(t.input.text.as_str().into());
         MODELS.with_borrow_mut(|m| {
-            *m = Models { files: Rc::default(), options: Rc::default() };
+            *m = Models { files: Rc::default(), options: Rc::default(), pages: Rc::default() };
             g.set_files(m.files.clone().into());
             g.set_options(m.options.clone().into());
+            g.set_pages(m.pages.clone().into());
         });
         self.refresh();
         self.changed();
@@ -359,6 +365,15 @@ impl State {
             Preview::Watermark | Preview::Qr => PreviewKind::Picture,
             Preview::AudioCompare => PreviewKind::Compare,
         });
+        if t.tool.info().preview == Preview::PdfPages {
+            let picked = t.picked_pages();
+            let row = |(i, p): (usize, &Image)| PageThumb {
+                picture: p.clone(),
+                picked: picked.binary_search(&(i as u32 + 1)).is_ok(),
+            };
+            let rows = p.pages.iter().enumerate().map(row).collect();
+            MODELS.with_borrow(|m| sync(&m.pages, rows));
+        }
         g.set_wave(t.tool.info().preview == Preview::TrimAudio);
         g.set_has_picture(p.picture.is_some());
         g.set_picture(p.picture.clone().unwrap_or_default());
@@ -422,12 +437,27 @@ impl State {
         std::thread::spawn(move || {
             let ctx = Ctx::quiet(bins);
             for p in fresh {
-                let info = describe(&ctx, &p);
+                let info = describe(&ctx, &p, None);
                 post(move |s| s.described(id, p, info));
             }
         });
         self.refresh();
         self.changed();
+    }
+
+    /// Looks at a protected PDF again after its password changed.
+    fn unlock(&mut self, path: PathBuf, password: String) {
+        let (bins, Some(id)) = (self.bins.clone(), self.current) else { return };
+        std::thread::spawn(move || {
+            let info = describe(&Ctx::quiet(bins), &path, Some(&password));
+            post(move |s| {
+                let now = s.tools.get_mut(id).filter(|t| t.input.passwords.get(&path) == Some(&password));
+                if let Some(t) = now {
+                    t.preview.key = None;
+                    s.described(id, path, info);
+                }
+            });
+        });
     }
 
     fn described(&mut self, id: &'static str, path: PathBuf, info: workbench_core::Result<FileInfo>) {
@@ -726,6 +756,10 @@ impl State {
         } else if kind != Preview::Watermark {
             return;
         }
+        if kind == Preview::PdfPages {
+            self.load_pages(path);
+            return;
+        }
         if kind == Preview::AudioCompare {
             self.refresh();
             return;
@@ -762,6 +796,41 @@ impl State {
                 s.refresh_preview();
             });
         });
+        self.refresh();
+    }
+
+    /// Page pictures arrive one by one.
+    fn load_pages(&mut self, path: PathBuf) {
+        let bins = self.bins.clone();
+        let Some(t) = self.cur() else { return };
+        let load = Cancel::default();
+        t.preview.load = load.clone();
+        let (id, input) = (t.tool.info().id, t.input.clone());
+        std::thread::spawn(move || {
+            let ctx = Ctx::new(bins, Default::default(), load.clone(), |_, _| {});
+            let add = |p: Picture| {
+                let load = load.clone();
+                post(move |s| {
+                    if let Some(t) = s.tools.get_mut(id).filter(|_| !load.is_cancelled()) {
+                        t.preview.pages.push(image(&p));
+                        s.refresh_preview();
+                    }
+                });
+            };
+            let _ = pdf::thumbs(&ctx, &input, &path, add);
+        });
+        self.refresh();
+    }
+
+    fn toggle_page(&mut self, page: i32) {
+        let Some(t) = self.cur() else { return };
+        let mut picked = t.picked_pages();
+        let page = page as u32 + 1;
+        match picked.binary_search(&page) {
+            Ok(i) => drop(picked.remove(i)),
+            Err(i) => picked.insert(i, page),
+        }
+        t.options.set("pages", Value::Text(pdf::join_pages(&picked)));
         self.refresh();
     }
 
@@ -913,6 +982,13 @@ fn run_text(
 }
 
 impl ToolState {
+    /// Pages in the "pages" option, sorted. Empty while the text is not valid.
+    fn picked_pages(&self) -> Vec<u32> {
+        let count = self.preview.pages.len() as u32;
+        let ranges = pdf::parse_ranges(self.options.text("pages"), count).unwrap_or_default();
+        (1..=count).filter(|p| ranges.iter().any(|(a, b)| (a..=b).contains(&p))).collect()
+    }
+
     /// "16:9" as a number, from the ratio option's label.
     fn ratio(&self) -> Option<f64> {
         let def = self.defs.iter().find(|d| d.id == "ratio")?;
@@ -1179,7 +1255,8 @@ pub fn wire(ui: &MainWindow) {
             if let Some(t) = s.cur()
                 && let Some(f) = t.input.files.get(i as usize).cloned()
             {
-                t.input.passwords.insert(f, text.into());
+                t.input.passwords.insert(f.clone(), text.clone().into());
+                s.unlock(f, text.into());
             }
             s.refresh();
             s.changed();
@@ -1320,6 +1397,7 @@ pub fn wire(ui: &MainWindow) {
     g.on_trim_changed(|| with(State::trim_moved));
     g.on_seek(|t| with(|s| s.seek(f64::from(t))));
     g.on_play_pause(|| with(State::play_pause));
+    g.on_toggle_page(|i| with(|s| s.toggle_page(i)));
     g.on_play_compare(|after| with(|s| s.play_compare(after)));
     g.on_crop_changed(|| with(State::crop_moved));
 }

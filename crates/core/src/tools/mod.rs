@@ -4,6 +4,7 @@ pub mod audio;
 pub mod dev;
 pub mod ffmpeg;
 pub mod images;
+pub mod pdf;
 pub mod video;
 
 use std::path::Path;
@@ -40,6 +41,18 @@ pub static TOOLS: &[&dyn Tool] = &[
     &images::RemoveMetadata,
     &images::ToGif,
     &images::Ocr,
+    &pdf::Merge,
+    &pdf::Split,
+    &pdf::Compress,
+    &pdf::Rotate,
+    &pdf::RemovePages,
+    &pdf::AddPassword,
+    &pdf::RemovePassword,
+    &pdf::Watermark,
+    &pdf::PageNumbers,
+    &pdf::FromImages,
+    &pdf::ToImages,
+    &pdf::ExtractText,
     &dev::HashFiles,
 ];
 
@@ -70,6 +83,10 @@ fn has_ext(path: &Path, list: &[&str]) -> bool {
 
 pub fn video_ext(path: &Path) -> bool {
     has_ext(path, video::EXT)
+}
+
+pub fn pdf_ext(path: &Path) -> bool {
+    has_ext(path, pdf::EXT)
 }
 
 pub fn image_ext(path: &Path) -> bool {
