@@ -1,0 +1,150 @@
+// Everything Rust and the interface share.
+
+export struct Card { id: string, name: string, description: string, icon: string }
+export struct Section { title: string, icon: string, cards: [Card] }
+export struct Nav { id: string, name: string, icon: string }
+
+export enum OptKind { choice, number, toggle, text, password, time, pages, color }
+export struct Opt {
+    label: string, help: string, kind: OptKind, visible: bool,
+    choices: [string], index: int,
+    text: string, placeholder: string,
+    number: float, minimum: float, maximum: float, step: float, unit: string,
+    on: bool, swatch: color,
+}
+
+export enum RowState { idle, waiting, running, done, failed }
+export struct FileRow {
+    name: string, detail: string, icon: string, thumb: image, has-thumb: bool,
+    state: RowState, progress: float, message: string, error-details: string,
+    locked: bool, password: string,
+}
+export struct ResultRow { name: string, detail: string, folder: bool }
+export struct PageThumb { picture: image, picked: bool }
+export struct Component { name: string, version: string, ok: bool, updatable: bool }
+
+export enum PreviewKind { none, trim, crop, pages, picture, compare }
+
+export global App {
+    in property <string> app-name;
+    in property <string> version;
+    in property <[Nav]> categories;
+    in property <[Section]> sections;
+    in-out property <string> page: "home";
+    in-out property <string> query;
+    in-out property <int> selected: -1;
+    in property <string> drop-hint;       // set while files hover over the window
+    in property <string> filter-note;     // "Tools that open clip.mp4"
+    in property <string> jobs-text;
+    in property <float> jobs-progress;
+    in property <string> ask-title;       // a question on top of everything
+    in property <string> ask-text;
+    in property <string> ask-yes;
+
+    callback go(string);
+    callback open-tool(string);
+    callback search(string);
+    callback move-selection(int);
+    callback open-selected();
+    callback clear-filter();
+    callback answer(bool);
+    callback open-jobs();
+}
+
+export global Tool {
+    in property <string> id;
+    in property <string> name;
+    in property <string> description;
+    in property <string> icon;
+    in property <bool> takes-files;
+    in property <bool> takes-text;
+    in property <bool> takes-links;
+    in property <bool> many;
+    in property <bool> ordered;
+    in property <string> types;
+    in property <[FileRow]> files;
+    in property <[Opt]> options;
+    in property <string> problem;         // why Start is disabled
+    in property <string> hint;            // estimate or warning
+    in property <bool> running;
+    in property <bool> queued;
+    in property <float> progress;
+    in property <string> progress-text;
+    in property <string> status;          // one line when finished
+    in property <bool> status-bad;
+    in property <[ResultRow]> results;
+    in-out property <string> input-text;
+    in property <string> output-text;
+    in property <string> note;
+    in property <bool> has-output-text;
+    in property <bool> has-save;
+    in-out property <string> links;
+    in property <bool> looking-up;
+
+    callback pick-files();
+    callback pick-folder();
+    callback remove-file(int);
+    callback clear-files();
+    callback move-file(int, int);
+    callback set-password(int, string);
+    callback set-choice(int, int);
+    callback set-number(int, float);
+    callback set-toggle(int, bool);
+    callback set-text(int, string);
+    callback start();
+    callback cancel();
+    callback open-result(int);
+    callback show-result(int);
+    callback copy-result(int);
+    callback drag-result(int);
+    callback text-edited(string);
+    callback copy-output();
+    callback paste-input();
+    callback clear-text();
+    callback save-output(int);
+    callback look-up();
+    callback open-language-settings();
+
+    // Previews
+    in property <PreviewKind> preview;
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <string> preview-note;
+    in property <bool> wave;              // trim shows a waveform instead of a picture
+    in property <float> duration;
+    in-out property <float> trim-start;
+    in-out property <float> trim-end;
+    in property <float> position;
+    in property <bool> playing;
+    in-out property <float> crop-x;       // fractions of the picture
+    in-out property <float> crop-y;
+    in-out property <float> crop-w: 1;
+    in-out property <float> crop-h: 1;
+    in property <bool> crop-fixed;        // only shown, not draggable
+    in property <float> crop-aspect;      // width / height in fractions, 0 when free
+    in property <[PageThumb]> pages;
+    callback trim-changed();
+    callback seek(float);
+    callback play-pause();
+    callback crop-changed();
+    callback toggle-page(int);
+    callback play-compare(bool);
+    pure callback time-text(float) -> string;
+}
+
+export global Prefs {
+    in-out property <int> theme;
+    in-out property <int> output-mode;
+    in property <string> output-folder;
+    in-out property <bool> open-when-done;
+    in-out property <bool> notifications;
+    in-out property <int> jobs: 2;
+    in property <[Component]> components;
+    in property <string> update-status;
+    in property <bool> updating;
+    in property <string> licences;
+    callback changed-any();
+    callback pick-output();
+    callback update-ytdlp();
+    callback open-logs();
+}

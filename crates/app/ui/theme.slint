@@ -1,0 +1,88 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // Set from Rust: "Segoe Fluent Icons" on Windows 11, "Segoe MDL2 Assets" on Windows 10.
+    in property <string> icon-font: "Segoe Fluent Icons";
+    in property <bool> high-contrast;
+
+    // The palette already resolves "follow Windows", so ask it instead of the scheme.
+    out property <bool> dark: root.high-contrast || Palette.foreground == #ffffff;
+    out property <color> sidebar: high-contrast ? #000000 : dark ? #202020 : #f3f3f3;
+    out property <color> content: high-contrast ? #000000 : dark ? #272727 : #fafafa;
+    out property <color> card: high-contrast ? #000000 : dark ? #323232 : #ffffff;
+    out property <color> card-hover: high-contrast ? #1a1a1a : dark ? #3c3c3c : #f1f1f1;
+    out property <color> border: high-contrast ? #ffffff : dark ? #434343 : #dcdcdc;
+    out property <color> title: dark ? #ffffff : #1a1a1a;
+    out property <color> text: high-contrast ? #ffffff : dark ? #cfcfcf : #505050;
+    out property <brush> accent: high-contrast ? #ffff00 : Palette.accent-background;
+    out property <brush> on-accent: high-contrast ? #000000 : Palette.accent-foreground;
+    out property <color> bad: high-contrast ? #ffffff : dark ? #ff9f9a : #b3261e;
+    out property <color> good: high-contrast ? #ffffff : dark ? #7fd98a : #0f6b1c;
+    out property <color> focus: high-contrast ? #00ffff : dark ? #ffffff : #000000;
+}
+
+export component Icon inherits Text {
+    font-family: Theme.icon-font;
+    font-size: 16px;
+    color: Theme.accent;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+export component Label inherits Text {
+    color: Theme.title;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+export component Dim inherits Text {
+    color: Theme.text;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
+// Drawn around whatever has keyboard focus.
+export component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    border-width: shown ? 2px : 0px;
+    border-color: Theme.focus;
+    border-radius: 7px;
+}
+
+// A small button that only shows an icon.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    border-radius: 5px;
+    background: enabled && touch.has-hover ? Theme.card-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon { text: root.icon; opacity: root.enabled ? 1 : 0.4; }
+    FocusRing { shown: fs.has-focus; }
+}
+
+export component Panel inherits Rectangle {
+    background: Theme.card;
+    border-color: Theme.border;
+    border-width: 1px;
+    border-radius: 7px;
+}

@@ -1,0 +1,85 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+import { App, Card, Section } from "state.slint";
+
+component CardView inherits Panel {
+    in property <Card> card;
+    in property <bool> selected;
+    background: touch.has-hover ? Theme.card-hover : Theme.card;
+    accessible-role: button;
+    accessible-label: card.name;
+    accessible-description: card.description;
+    accessible-action-default => { App.open-tool(card.id); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { App.open-tool(card.id); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { App.open-tool(card.id); } }
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        Icon { text: card.icon; font-size: 24px; width: 28px; vertical-alignment: top; }
+        VerticalLayout {
+            alignment: start;
+            spacing: 4px;
+            Label { text: card.name; font-weight: 600; overflow: elide; }
+            Dim { text: card.description; font-size: 12px; }
+        }
+    }
+    FocusRing { shown: fs.has-focus || root.selected; }
+}
+
+component CardGrid inherits Rectangle {
+    in property <[Card]> cards;
+    in property <int> first;
+    property <length> gap: 12px;
+    property <length> card-h: 98px;
+    property <int> columns: max(1, floor((root.width + gap) / (225px + gap)));
+    property <length> card-w: (root.width - gap * (columns - 1)) / columns;
+    height: ceil(cards.length / columns) * (card-h + gap) - gap;
+    for card[i] in cards: CardView {
+        card: card;
+        selected: App.selected == root.first + i;
+        width: root.card-w;
+        height: root.card-h;
+        x: mod(i, root.columns) * (root.card-w + root.gap);
+        y: floor(i / root.columns) * (root.card-h + root.gap);
+    }
+}
+
+export component HomePage inherits Rectangle {
+    in property <string> title;
+    in property <bool> show-section-titles;
+    // Search results are one section, so the running index is just the card index.
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            padding-right: 32px;
+            spacing: 14px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.title; color: Theme.title; font-size: 30px; font-weight: 600;
+                    accessible-role: text;
+                }
+            }
+            if App.filter-note != "": HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Label { text: App.filter-note; }
+                IconButton { icon: "\u{E711}"; label: "Show all tools"; clicked => { App.clear-filter(); } }
+            }
+            for s in App.sections: VerticalLayout {
+                spacing: 10px;
+                if root.show-section-titles: Label {
+                    text: s.title; font-size: 18px; font-weight: 600; height: 34px;
+                }
+                CardGrid { cards: s.cards; }
+            }
+            if App.sections.length == 0: Dim { text: "No tool matches. Try another word, such as \"mp3\" or \"combine\"."; }
+        }
+    }
+}

@@ -1,0 +1,24 @@
+# Design notes
+
+How the app works and why, where the code alone does not show it.
+
+## Windows integration
+
+- **Files dropped in**: Slint 1.19's `DropArea` works inside the app only; its winit backend has no
+  code for files from other apps. Used winit's `DroppedFile` event instead, so the whole window is the
+  drop target.
+- **Results dragged out**: Windows OLE (`SHDoDragDrop`) with the same data object Explorer uses.
+- **Video preview**: ffmpeg writes scaled raw frames to a pipe. Works as planned.
+- **OCR and notifications without MSIX**: both work. Notifications need an app id registered under
+  `HKCU\Software\Classes\AppUserModelId`, which the app does at start.
+
+## Structure
+
+- All raw Windows calls are in `crates/core/src/win.rs`, the one module allowed to use `unsafe`. The
+  app crate calls it, so "Windows integration" sits in core rather than in the app.
+- Icons are glyphs from the icon font that ships with Windows (Segoe Fluent Icons, or Segoe MDL2
+  Assets on Windows 10). No icon files are copied.
+- The clipboard uses `arboard`: Slint has no public clipboard API and the QR tool copies pictures.
+- PDFium is pinned to build 8179, the newest one `pdfium-render` 0.9.8 has bindings for.
+- Dependencies are built with `opt-level = 2` in debug builds, otherwise hashing and images crawl.
+- Times and page ranges are not remembered between files, because they belong to one file.

@@ -1,0 +1,424 @@
+import { Button, ComboBox, LineEdit, Slider, Switch, ScrollView, TextEdit, ProgressIndicator, Spinner } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+import { App, Tool, Opt, OptKind, FileRow, RowState, PreviewKind } from "state.slint";
+import { PreviewArea } from "previews.slint";
+
+component OptionRow inherits HorizontalLayout {
+    property <bool> shown;                // passwords
+    in property <Opt> opt;
+    in property <int> index;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Label { text: opt.label; }
+        if opt.help != "": Dim { text: opt.help; font-size: 12px; }
+    }
+    HorizontalLayout {
+        width: 330px;
+        spacing: 8px;
+        alignment: end;
+        if opt.kind == OptKind.choice: ComboBox {
+            width: 230px;
+            model: opt.choices;
+            current-index: opt.index;
+            accessible-label: opt.label;
+            selected => { Tool.set-choice(root.index, self.current-index); }
+        }
+        if opt.kind == OptKind.toggle: Switch {
+            checked: opt.on;
+            accessible-label: opt.label;
+            toggled => { Tool.set-toggle(root.index, self.checked); }
+        }
+        if opt.kind == OptKind.number && (opt.maximum - opt.minimum) / opt.step <= 400: Slider {
+            width: 170px;
+            minimum: opt.minimum;
+            maximum: opt.maximum;
+            step: opt.step;
+            value: opt.number;
+            accessible-label: opt.label;
+            changed(v) => { Tool.set-number(root.index, round((v - opt.minimum) / opt.step) * opt.step + opt.minimum); }
+        }
+        if opt.kind == OptKind.number: LineEdit {
+            width: 90px;
+            text: opt.text;
+            input-type: decimal;
+            horizontal-alignment: right;
+            accessible-label: opt.label;
+            edited(t) => { Tool.set-text(root.index, t); }
+        }
+        if opt.kind == OptKind.number && opt.unit != "": Label { text: opt.unit; min-width: 30px; }
+        if opt.kind == OptKind.color: Rectangle {
+            width: 32px; height: 32px; border-radius: 5px; border-width: 1px;
+            border-color: Theme.border; background: opt.swatch;
+        }
+        if opt.kind == OptKind.text || opt.kind == OptKind.time || opt.kind == OptKind.pages || opt.kind == OptKind.color: LineEdit {
+            width: opt.kind == OptKind.time || opt.kind == OptKind.color ? 110px : 320px;
+            text: opt.text;
+            placeholder-text: opt.placeholder;
+            accessible-label: opt.label;
+            edited(t) => { Tool.set-text(root.index, t); }
+        }
+        if opt.kind == OptKind.password: LineEdit {
+            width: 280px;
+            text: opt.text;
+            input-type: root.shown ? InputType.text : InputType.password;
+            accessible-label: opt.label;
+            edited(t) => { Tool.set-text(root.index, t); }
+        }
+        if opt.kind == OptKind.password: IconButton {
+            icon: root.shown ? "\u{ED1A}" : "\u{E7B3}";
+            label: root.shown ? "Hide password" : "Show password";
+            clicked => { root.shown = !root.shown; }
+        }
+    }
+}
+
+component Options inherits Panel {
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        Label { text: "Options"; font-weight: 600; }
+        for opt[i] in Tool.options: VerticalLayout {
+            if opt.visible: OptionRow { opt: opt; index: i; }
+        }
+    }
+}
+
+component DropZone inherits Panel {
+    in property <string> title: Tool.many ? "Drop files here, or click to choose" : "Drop a file here, or click to choose";
+    height: Tool.files.length == 0 ? 150px : 84px;
+    border-color: App.drop-hint != "" ? Theme.accent : Theme.border;
+    border-width: App.drop-hint != "" ? 2px : 1px;
+    background: touch.has-hover ? Theme.card-hover : Theme.card;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { Tool.pick-files(); }
+    fs := FocusScope {
+        enabled: !Tool.running;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { Tool.pick-files(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { enabled: !Tool.running; mouse-cursor: pointer; clicked => { Tool.pick-files(); } }
+    VerticalLayout {
+        alignment: center;
+        spacing: 6px;
+        Icon { text: "\u{E8E5}"; font-size: 26px; }
+        Label { text: root.title; horizontal-alignment: center; }
+        if Tool.files.length == 0 && Tool.types != "": Dim { text: Tool.types; font-size: 12px; horizontal-alignment: center; }
+    }
+    if Tool.many: Button {
+        x: parent.width - self.width - 12px;
+        y: 12px;
+        enabled: !Tool.running;
+        text: "Add folder";
+        clicked => { Tool.pick-folder(); }
+    }
+    FocusRing { shown: fs.has-focus; }
+}
+
+component FileList inherits Panel {
+    property <int> drag-index: -1;
+    property <length> row-h: 64px;
+    VerticalLayout {
+        padding: 6px;
+        for f[i] in Tool.files: row := VerticalLayout {
+            property <bool> details-open;
+            HorizontalLayout {
+                height: root.row-h;
+                padding: 6px;
+                spacing: 12px;
+                if Tool.ordered: grip := Rectangle {
+                    width: 24px;
+                    Icon { text: "\u{E76F}"; color: Theme.text; }
+                    TouchArea {
+                        enabled: !Tool.running;
+                        mouse-cursor: grab;
+                        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.drag-index = i; } }
+                        moved => {
+                            if (self.pressed) {
+                                // Rows have one height, so the pointer position gives the target row.
+                                root.go-to(clamp(floor((i * root.row-h + self.mouse-y) / root.row-h), 0, Tool.files.length - 1));
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 68px;
+                    border-radius: 4px;
+                    clip: true;
+                    background: Theme.content;
+                    if f.has-thumb: Image { source: f.thumb; width: 100%; height: 100%; image-fit: contain; }
+                    if !f.has-thumb: Icon { text: f.icon; font-size: 22px; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Label { text: f.name; overflow: elide; }
+                    if f.message == "": Dim { text: f.detail; font-size: 12px; wrap: no-wrap; overflow: elide; }
+                    if f.message != "": Dim {
+                        text: f.message; font-size: 12px; overflow: elide;
+                        color: f.state == RowState.failed ? Theme.bad : Theme.text;
+                    }
+                    if f.state == RowState.running: ProgressIndicator { progress: f.progress; height: 4px; }
+                }
+                if f.error-details != "": VerticalLayout {
+                    alignment: center;
+                    Button { text: row.details-open ? "Hide details" : "Show details"; clicked => { row.details-open = !row.details-open; } }
+                }
+                if f.locked: VerticalLayout {
+                    alignment: center;
+                    LineEdit {
+                        width: 170px;
+                        input-type: password;
+                        placeholder-text: "PDF password";
+                        accessible-label: "Password for " + f.name;
+                        text: f.password;
+                        edited(t) => { Tool.set-password(i, t); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        if f.state == RowState.done: Icon { text: "\u{E73E}"; color: Theme.good; width: 32px; }
+                        if f.state == RowState.failed: Icon { text: "\u{E783}"; color: Theme.bad; width: 32px; }
+                        if Tool.ordered: IconButton { icon: "\u{E70E}"; label: "Move up " + f.name; enabled: i > 0 && !Tool.running; clicked => { Tool.move-file(i, i - 1); } }
+                        if Tool.ordered: IconButton { icon: "\u{E70D}"; label: "Move down " + f.name; enabled: i < Tool.files.length - 1 && !Tool.running; clicked => { Tool.move-file(i, i + 1); } }
+                        IconButton { icon: "\u{E711}"; label: "Remove " + f.name; enabled: !Tool.running; clicked => { Tool.remove-file(i); } }
+                    }
+                }
+            }
+            if row.details-open: TextEdit { height: 120px; read-only: true; text: f.error-details; font-size: 12px; accessible-label: "Error details"; }
+        }
+    }
+    function go-to(target: int) {
+        if (target != root.drag-index && root.drag-index >= 0) {
+            Tool.move-file(root.drag-index, target);
+            root.drag-index = target;
+        }
+    }
+}
+
+component Results inherits Panel {
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        Label { text: Tool.status; font-weight: 600; wrap: word-wrap; color: Tool.status-bad ? Theme.bad : Theme.good; accessible-role: text; }
+        if Tool.note != "": Dim { text: Tool.note; }
+        for r[i] in Tool.results: Rectangle {
+            height: 50px;
+            border-radius: 6px;
+            background: drag.has-hover ? Theme.card-hover : transparent;
+            drag := TouchArea {
+                property <bool> sent;
+                mouse-cursor: grab;
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.sent = false; } }
+                moved => {
+                    if (self.pressed && !self.sent && (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px)) {
+                        self.sent = true;
+                        Tool.drag-result(i);
+                    }
+                }
+                double-clicked => { Tool.open-result(i); }
+            }
+            HorizontalLayout {
+                padding: 4px;
+                padding-left: 8px;
+                spacing: 8px;
+                Icon { text: r.folder ? "\u{E8B7}" : "\u{E7C3}"; width: 24px; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Label { text: r.name; overflow: elide; }
+                    if r.detail != "": Dim { text: r.detail; font-size: 12px; wrap: no-wrap; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Button { text: "Open"; accessible-label: "Open " + r.name; clicked => { Tool.open-result(i); } }
+                        Button { text: "Show in folder"; accessible-label: "Show " + r.name + " in folder"; clicked => { Tool.show-result(i); } }
+                        Button { text: "Copy path"; accessible-label: "Copy path of " + r.name; clicked => { Tool.copy-result(i); } }
+                    }
+                }
+            }
+        }
+        if Tool.results.length > 0: Dim { text: "You can drag a result into another app."; font-size: 12px; }
+    }
+}
+
+component OutputText inherits Panel {
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Label { text: "Text"; font-weight: 600; horizontal-stretch: 1; }
+            Button { text: "Copy"; clicked => { Tool.copy-output(); } }
+            Button { text: "Save as..."; clicked => { Tool.save-output(0); } }
+        }
+        TextEdit { height: 240px; read-only: true; text: Tool.output-text; accessible-label: "Result text"; }
+    }
+}
+
+component Header inherits HorizontalLayout {
+    spacing: 14px;
+    VerticalLayout { alignment: center; IconButton { icon: "\u{E72B}"; label: "Back"; clicked => { App.go("back"); } } }
+    VerticalLayout { alignment: center; Icon { text: Tool.icon; font-size: 30px; } }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text { text: Tool.name; color: Theme.title; font-size: 24px; font-weight: 600; }
+        Dim { text: Tool.description; }
+    }
+}
+
+component StartBar inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 14px;
+        if !Tool.running: Button {
+            text: "Start";
+            primary: true;
+            min-width: 120px;
+            enabled: Tool.problem == "";
+            clicked => { Tool.start(); }
+        }
+        if Tool.running: Button { text: "Cancel"; min-width: 120px; clicked => { Tool.cancel(); } }
+        if !Tool.running: Dim {
+            text: Tool.problem != "" ? Tool.problem : Tool.hint;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: text;
+        }
+        if Tool.running: VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 5px;
+            ProgressIndicator { progress: Tool.progress; indeterminate: Tool.queued; }
+            Dim { text: Tool.progress-text; font-size: 12px; }
+        }
+    }
+}
+
+export component FileToolPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            padding-right: 32px;
+            spacing: 14px;
+            alignment: start;
+            Header { }
+            if Tool.takes-links: Panel {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    Label { text: "Links"; font-weight: 600; }
+                    TextEdit {
+                        height: 84px;
+                        text <=> Tool.links;
+                        placeholder-text: "Paste one link per line";
+                        accessible-label: "Links, one per line";
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Button { text: "Look up"; primary: true; enabled: !Tool.looking-up && !Tool.running && Tool.links != ""; clicked => { Tool.look-up(); } }
+                        if Tool.looking-up: Spinner { indeterminate: true; width: 26px; height: 26px; }
+                        Dim { text: "Download only what you have the right to."; vertical-alignment: center; }
+                    }
+                }
+            }
+            if Tool.takes-files: DropZone { }
+            if Tool.files.length > 0: FileList { }
+            if Tool.files.length > 1: HorizontalLayout {
+                alignment: end;
+                Button { text: "Clear all"; enabled: !Tool.running; clicked => { Tool.clear-files(); } }
+            }
+            if Tool.preview != PreviewKind.none && Tool.files.length > 0: PreviewArea { }
+            if Tool.options.length > 0: Options { }
+            if Tool.id == "image-text": HorizontalLayout {
+                alignment: start;
+                Button { text: "Add a language in Windows Settings"; clicked => { Tool.open-language-settings(); } }
+            }
+            StartBar { }
+            if Tool.status != "": Results { }
+            if Tool.has-output-text: OutputText { }
+        }
+    }
+}
+
+export component TextToolPage inherits Rectangle {
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+        Header { }
+        if Tool.options.length > 0: opts := Rectangle {
+            height: min(inner.preferred-height + 4px, 290px, root.height * 0.45);
+            ScrollView { inner := Options { width: opts.width - 16px; height: self.preferred-height; } }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+            min-height: 160px;
+            if Tool.takes-text: VerticalLayout {
+                spacing: 8px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Label { text: "Input"; font-weight: 600; horizontal-stretch: 1; }
+                    Button { text: "Paste"; clicked => { Tool.paste-input(); } }
+                    Button { text: "Open file"; clicked => { Tool.pick-files(); } }
+                    Button { text: "Clear"; clicked => { Tool.clear-text(); } }
+                }
+                if Tool.files.length == 0: TextEdit {
+                    vertical-stretch: 1;
+                    text <=> Tool.input-text;
+                    wrap: char-wrap;
+                    font-family: "Consolas";
+                    placeholder-text: Tool.takes-files ? "Type or paste text, or drop files" : "Type or paste text";
+                    accessible-label: "Input text";
+                    edited(t) => { Tool.text-edited(t); }
+                }
+                if Tool.files.length > 0: ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout { alignment: start; FileList { } }
+                }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Label { text: "Result"; font-weight: 600; horizontal-stretch: 1; }
+                    Button { text: "Copy"; enabled: Tool.has-output-text; clicked => { Tool.copy-output(); } }
+                    Button { text: Tool.preview == PreviewKind.picture ? "Save PNG" : "Save"; enabled: Tool.has-output-text; clicked => { Tool.save-output(0); } }
+                    if Tool.preview == PreviewKind.picture: Button { text: "Save SVG"; enabled: Tool.has-output-text; clicked => { Tool.save-output(1); } }
+                }
+                if Tool.preview != PreviewKind.picture: TextEdit {
+                    vertical-stretch: 1;
+                    read-only: true;
+                    wrap: char-wrap;
+                    font-family: "Consolas";
+                    text: Tool.output-text;
+                    accessible-label: "Result";
+                }
+                if Tool.preview == PreviewKind.picture: Panel {
+                    vertical-stretch: 1;
+                    if Tool.has-picture: Image { source: Tool.picture; width: parent.width - 24px; height: parent.height - 24px; image-fit: contain; image-rendering: pixelated; accessible-role: image; accessible-label: "QR code"; }
+                }
+            }
+        }
+        if Tool.running: ProgressIndicator { progress: Tool.progress; }
+        Dim {
+            text: Tool.problem != "" ? Tool.problem : Tool.status-bad ? Tool.status : Tool.note;
+            color: Tool.status-bad && Tool.problem == "" ? Theme.bad : Theme.title;
+            accessible-role: text;
+            min-height: 20px;
+        }
+    }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "workbench"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "MIT"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = { version = "0.18.0", default-features = false, features = ["common-controls-v6"] }
+rodio = "0.23.0"
+serde_json = "1.0.157"
+slint = { version = "1.19.1", features = ["unstable-winit-030", "raw-window-handle-06"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+workbench-core = { path = "../core" }
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1.34"

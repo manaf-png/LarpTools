@@ -1,0 +1,166 @@
+import { LineEdit, Button, ProgressIndicator, Palette } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+import { App, Tool, Prefs, Nav } from "state.slint";
+import { HomePage } from "home.slint";
+import { FileToolPage, TextToolPage } from "tool_page.slint";
+import { SettingsPage } from "settings.slint";
+
+export { App, Tool, Prefs, Theme }
+
+component NavRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: 38px;
+    border-radius: 5px;
+    background: active || touch.has-hover ? Theme.card-hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if root.active: Rectangle { x: 0; width: 3px; height: 18px; border-radius: 1.5px; background: Theme.accent; }
+    HorizontalLayout {
+        padding-left: 14px;
+        spacing: 12px;
+        Icon { text: root.icon; width: 20px; }
+        Label { text: root.label; horizontal-stretch: 1; overflow: elide; }
+    }
+    FocusRing { shown: fs.has-focus; }
+}
+
+export component MainWindow inherits Window {
+    in property <int> theme-mode;         // 0 follows Windows
+    in property <string> category;        // which sidebar row is lit
+    in property <string> page-title: "Home";
+    callback shortcut-search();
+    title: App.app-name;
+    icon: @image-url("icon.png");
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Theme.content;
+    default-font-family: "Segoe UI Variable Text";
+    default-font-size: 14px;
+
+    init => { search-box.focus(); }
+    changed theme-mode => { root.apply-theme(); }
+    public function apply-theme() {
+        Palette.color-scheme = theme-mode == 1 ? ColorScheme.light : theme-mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+    public function focus-search() { search-box.focus(); search-box.select-all(); }
+
+    FocusScope {
+        capture-key-pressed(e) => {
+            if (App.ask-title != "") { return reject; }
+            if (e.modifiers.control && (e.text == "k" || e.text == "f")) { root.focus-search(); return accept; }
+            if (e.modifiers.alt && e.text == Key.LeftArrow && App.page == "tool") { App.go("back"); return accept; }
+            reject
+        }
+        HorizontalLayout {
+            Rectangle {
+                width: 250px;
+                background: Theme.sidebar;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        height: 40px;
+                        spacing: 10px;
+                        padding-left: 6px;
+                        VerticalLayout { alignment: center; Image { source: @image-url("icon.png"); width: 24px; height: 24px; accessible-role: none; } }
+                        Label { text: App.app-name; font-size: 16px; font-weight: 600; }
+                    }
+                    FocusScope {
+                        height: 34px;
+                        // Runs before the text box sees the key.
+                        capture-key-pressed(e) => {
+                            if (e.text == Key.DownArrow) { App.move-selection(1); return accept; }
+                            if (e.text == Key.UpArrow) { App.move-selection(-1); return accept; }
+                            if (e.text == Key.Return) { App.open-selected(); return accept; }
+                            if (e.text == Key.Escape) { App.query = ""; App.search(""); return accept; }
+                            reject
+                        }
+                        search-box := LineEdit {
+                            width: 100%;
+                            placeholder-text: "Search tools (Ctrl+K)";
+                            accessible-label: "Search tools";
+                            text <=> App.query;
+                            edited(t) => { App.search(t); }
+                        }
+                    }
+                    Rectangle { height: 4px; }
+                    NavRow { icon: "\u{E80F}"; label: "Home"; active: root.category == "home"; clicked => { App.go("home"); } }
+                    Dim { text: "Categories"; font-size: 12px; height: 30px; vertical-alignment: center; }
+                    for c in App.categories: NavRow { icon: c.icon; label: c.name; active: root.category == c.id; clicked => { App.go(c.id); } }
+                    Rectangle { vertical-stretch: 1; }
+                    if App.jobs-text != "": Rectangle {
+                        height: 52px;
+                        accessible-role: button;
+                        accessible-label: App.jobs-text;
+                        accessible-action-default => { App.open-jobs(); }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.open-jobs(); } }
+                        VerticalLayout {
+                            padding: 6px;
+                            spacing: 6px;
+                            Dim { text: App.jobs-text; font-size: 12px; wrap: no-wrap; overflow: elide; }
+                            ProgressIndicator { progress: App.jobs-progress; }
+                        }
+                    }
+                    NavRow { icon: "\u{E713}"; label: "Settings"; active: root.category == "settings"; clicked => { App.go("settings"); } }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                if App.page == "home": HomePage { title: root.page-title; show-section-titles: App.sections.length > 1; }
+                if App.page == "tool" && Tool.takes-text: TextToolPage { }
+                if App.page == "tool" && !Tool.takes-text: FileToolPage { }
+                if App.page == "settings": SettingsPage { }
+            }
+        }
+    }
+    if App.drop-hint != "": Rectangle {
+        background: Theme.content.with-alpha(0.85);
+        border-width: 3px;
+        border-color: Theme.accent;
+        Label { text: App.drop-hint; font-size: 22px; font-weight: 600; }
+    }
+    if App.ask-title != "": Rectangle {
+        background: #00000090;
+        TouchArea { }
+        ask := FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { App.answer(false); return accept; }
+                reject
+            }
+            Panel {
+                width: 440px;
+                height: box.preferred-height;
+                background: Theme.content;
+                accessible-role: groupbox;
+                accessible-label: App.ask-title + ". " + App.ask-text;
+                box := VerticalLayout {
+                    padding: 22px;
+                    spacing: 14px;
+                    Label { text: App.ask-title; font-size: 18px; font-weight: 600; wrap: word-wrap; }
+                    Dim { text: App.ask-text; }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        Button { text: "Cancel"; clicked => { App.answer(false); } }
+                        Button { text: App.ask-yes; primary: true; clicked => { App.answer(true); } }
+                    }
+                }
+            }
+        }
+    }
+}

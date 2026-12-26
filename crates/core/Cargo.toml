@@ -1,0 +1,29 @@
+[package]
+name = "workbench-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "MIT"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
+lopdf = "0.48.0"
+md-5 = "0.11.0"
+pdfium-render = "0.9.8"
+percent-encoding = "2.3.2"
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["arbitrary_precision", "preserve_order"] }
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+thiserror = "2.0.24"
+tracing = "0.1.45"
+uuid = { version = "1.30.0", features = ["v4", "v7"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_Com", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_SystemServices", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Globalization", "Foundation_Collections", "UI_Notifications", "Data_Xml_Dom", "UI_ViewManagement", "Win32_System_Threading", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+uuid = { version = "1.30.0", features = ["v4"] }

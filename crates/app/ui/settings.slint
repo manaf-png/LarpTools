@@ -1,0 +1,97 @@
+import { Button, ComboBox, Switch, ScrollView, SpinBox, TextEdit, AboutSlint } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, Panel } from "theme.slint";
+import { App, Prefs } from "state.slint";
+
+component Row inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> help;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Label { text: root.label; }
+        if root.help != "": Dim { text: root.help; font-size: 12px; }
+    }
+    VerticalLayout { alignment: center; @children }
+}
+
+component Group inherits Panel {
+    in property <string> title;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        Label { text: root.title; font-size: 17px; font-weight: 600; }
+        @children
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            padding-right: 32px;
+            spacing: 16px;
+            alignment: start;
+            Text { text: "Settings"; color: Theme.title; font-size: 30px; font-weight: 600; }
+            Group {
+                title: "General";
+                Row {
+                    label: "Theme";
+                    ComboBox { width: 260px; model: ["Follow Windows", "Light", "Dark"]; current-index: Prefs.theme; accessible-label: "Theme"; selected => { Prefs.theme = self.current-index; Prefs.changed-any(); } }
+                }
+                Row {
+                    label: "Save results in";
+                    help: Prefs.output-folder;
+                    ComboBox {
+                        width: 260px;
+                        model: ["Downloads, by date", "One folder", "Next to the original"];
+                        current-index: Prefs.output-mode;
+                        accessible-label: "Save results in";
+                        selected => {
+                            Prefs.output-mode = self.current-index;
+                            if (self.current-index == 1) { Prefs.pick-output(); } else { Prefs.changed-any(); }
+                        }
+                    }
+                }
+                Row {
+                    label: "Open the folder when a job is done";
+                    Switch { checked: Prefs.open-when-done; accessible-label: "Open the folder when a job is done"; toggled => { Prefs.open-when-done = self.checked; Prefs.changed-any(); } }
+                }
+                Row {
+                    label: "Notifications";
+                    help: "When a job finishes and this window is not in front.";
+                    Switch { checked: Prefs.notifications; accessible-label: "Notifications"; toggled => { Prefs.notifications = self.checked; Prefs.changed-any(); } }
+                }
+                Row {
+                    label: "Jobs at the same time";
+                    help: "More jobs can make each one slower.";
+                    SpinBox { width: 120px; minimum: 1; maximum: 4; value: Prefs.jobs; accessible-label: "Jobs at the same time"; edited(v) => { Prefs.jobs = v; Prefs.changed-any(); } }
+                }
+            }
+            Group {
+                title: "Components";
+                for c in Prefs.components: Row {
+                    label: c.name;
+                    help: c.version;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Icon { text: c.ok ? "\u{E73E}" : "\u{E783}"; color: c.ok ? Theme.good : Theme.bad; accessible-role: image; accessible-label: c.ok ? "Working" : "Not working"; }
+                        if c.updatable: Button { text: "Update"; accessible-label: "Update " + c.name; enabled: !Prefs.updating; clicked => { Prefs.update-ytdlp(); } }
+                    }
+                }
+                if Prefs.update-status != "": Dim { text: Prefs.update-status; }
+            }
+            Group {
+                title: "About";
+                Row {
+                    label: App.app-name + " " + App.version;
+                    help: "Everything runs on this PC. The network is used only for downloads and updates you start.";
+                    Button { text: "Open log folder"; clicked => { Prefs.open-logs(); } }
+                }
+                HorizontalLayout { alignment: start; AboutSlint { width: 220px; height: 130px; } }
+                Label { text: "Licences"; font-weight: 600; }
+                TextEdit { height: 260px; read-only: true; text: Prefs.licences; font-size: 12px; accessible-label: "Licences"; }
+            }
+        }
+    }
+}

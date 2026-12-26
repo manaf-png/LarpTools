@@ -1,0 +1,243 @@
+import { Button, ScrollView } from "std-widgets.slint";
+import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
+import { Tool, PreviewKind } from "state.slint";
+
+component Handle inherits Rectangle {
+    in property <string> label;
+    in property <float> value;             // seconds
+    callback nudge(float);
+    callback dragged(length);
+    width: 14px;
+    border-radius: 4px;
+    background: Theme.accent;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: Tool.time-text(root.value);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: Tool.duration;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.nudge(1); }
+    accessible-action-decrement => { root.nudge(-1); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.nudge(e.modifiers.shift ? -1 : -0.1); return accept; }
+            if (e.text == Key.RightArrow) { root.nudge(e.modifiers.shift ? 1 : 0.1); return accept; }
+            reject
+        }
+    }
+    TouchArea {
+        mouse-cursor: ew-resize;
+        moved => { if (self.pressed) { root.dragged(self.mouse-x - self.pressed-x); } }
+    }
+    Rectangle { width: 2px; height: 40%; background: Theme.on-accent; }
+    FocusRing { shown: fs.has-focus; }
+}
+
+component TrimPreview inherits VerticalLayout {
+    spacing: 10px;
+    if !Tool.wave: Rectangle {
+        height: 300px;
+        background: black;
+        border-radius: 6px;
+        clip: true;
+        Image { source: Tool.picture; width: 100%; height: 100%; image-fit: contain; accessible-role: image; accessible-label: "Video preview"; }
+    }
+    bar := Rectangle {
+        height: Tool.wave ? 110px : 44px;
+        background: Theme.content;
+        border-radius: 6px;
+        property <float> total: max(Tool.duration, 0.1);
+        property <length> usable: self.width - 28px;
+        function px(t: float) -> length { return 14px + t / bar.total * bar.usable; }
+        function set-start(t: float) {
+            Tool.trim-start = clamp(t, 0, max(0, Tool.trim-end - 0.1));
+            Tool.trim-changed();
+        }
+        function set-end(t: float) {
+            Tool.trim-end = clamp(t, Tool.trim-start + 0.1, Tool.duration);
+            Tool.trim-changed();
+        }
+        if Tool.wave: Image { x: 14px; width: bar.usable; height: 100%; source: Tool.picture; image-fit: fill; accessible-role: none; }
+        TouchArea { clicked => { Tool.seek(clamp((self.mouse-x - 14px) / bar.usable, 0, 1) * bar.total); } }
+        Rectangle {
+            x: bar.px(Tool.trim-start);
+            width: bar.px(Tool.trim-end) - self.x;
+            background: Theme.accent;
+            opacity: 0.25;
+        }
+        Rectangle { x: bar.px(Tool.position) - 1px; width: 2px; background: Theme.title; }
+        Handle {
+            label: "Start";
+            value: Tool.trim-start;
+            x: bar.px(Tool.trim-start) - 14px;
+            nudge(by) => { bar.set-start(Tool.trim-start + by); }
+            dragged(by) => { bar.set-start(Tool.trim-start + by / bar.usable * bar.total); }
+        }
+        Handle {
+            label: "End";
+            value: Tool.trim-end;
+            x: bar.px(Tool.trim-end);
+            nudge(by) => { bar.set-end(Tool.trim-end + by); }
+            dragged(by) => { bar.set-end(Tool.trim-end + by / bar.usable * bar.total); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Button { text: Tool.playing ? "Pause" : "Play selection"; clicked => { Tool.play-pause(); } }
+        Label {
+            text: Tool.time-text(Tool.position) + " / " + Tool.time-text(Tool.duration)
+                + "   Selected: " + Tool.time-text(Tool.trim-end - Tool.trim-start);
+        }
+    }
+}
+
+component CropPreview inherits VerticalLayout {
+    area := Rectangle {
+        height: 340px;
+        background: Theme.content;
+        border-radius: 6px;
+        property <float> k: min(self.width / 1px / max(Tool.picture.width, 1), self.height / 1px / max(Tool.picture.height, 1));
+        box := Rectangle {
+            width: Tool.picture.width * area.k * 1px;
+            height: Tool.picture.height * area.k * 1px;
+            Image { source: Tool.picture; width: 100%; height: 100%; accessible-role: image; accessible-label: "Picture to crop"; }
+            // Everything outside the crop is dimmed.
+            Rectangle { y: 0; height: Tool.crop-y * parent.height; background: #000000a0; }
+            Rectangle { y: (Tool.crop-y + Tool.crop-h) * parent.height; height: parent.height - self.y; background: #000000a0; }
+            Rectangle { x: 0; width: Tool.crop-x * parent.width; y: Tool.crop-y * parent.height; height: Tool.crop-h * parent.height; background: #000000a0; }
+            Rectangle { x: (Tool.crop-x + Tool.crop-w) * parent.width; width: parent.width - self.x; y: Tool.crop-y * parent.height; height: Tool.crop-h * parent.height; background: #000000a0; }
+
+            function resize(right: float, bottom: float) {
+                // `right` and `bottom` are where the bottom-right corner should go.
+                Tool.crop-w = clamp(right - Tool.crop-x, 0.02, 1 - Tool.crop-x);
+                Tool.crop-h = clamp(bottom - Tool.crop-y, 0.02, 1 - Tool.crop-y);
+                if (Tool.crop-aspect > 0) {
+                    Tool.crop-h = Tool.crop-w / Tool.crop-aspect;
+                    if (Tool.crop-y + Tool.crop-h > 1) {
+                        Tool.crop-h = 1 - Tool.crop-y;
+                        Tool.crop-w = Tool.crop-h * Tool.crop-aspect;
+                    }
+                }
+                Tool.crop-changed();
+            }
+            function move-to(x: float, y: float) {
+                Tool.crop-x = clamp(x, 0, 1 - Tool.crop-w);
+                Tool.crop-y = clamp(y, 0, 1 - Tool.crop-h);
+                Tool.crop-changed();
+            }
+            sel := Rectangle {
+                x: Tool.crop-x * parent.width;
+                y: Tool.crop-y * parent.height;
+                width: Tool.crop-w * parent.width;
+                height: Tool.crop-h * parent.height;
+                border-width: 2px;
+                border-color: fs.has-focus ? Theme.focus : Theme.accent;
+                accessible-role: groupbox;
+                accessible-label: Tool.crop-fixed ? "Area that is kept" : "Crop area. Arrow keys move it, Shift with arrow keys resizes it.";
+                fs := FocusScope {
+                    enabled: !Tool.crop-fixed;
+                    key-pressed(e) => {
+                        if (e.text != Key.LeftArrow && e.text != Key.RightArrow && e.text != Key.UpArrow && e.text != Key.DownArrow) { return reject; }
+                        if (e.modifiers.shift) {
+                            box.resize(Tool.crop-x + Tool.crop-w + (e.text == Key.LeftArrow ? -0.01 : e.text == Key.RightArrow ? 0.01 : 0),
+                                Tool.crop-y + Tool.crop-h + (e.text == Key.UpArrow ? -0.01 : e.text == Key.DownArrow ? 0.01 : 0));
+                        } else {
+                            box.move-to(Tool.crop-x + (e.text == Key.LeftArrow ? -0.01 : e.text == Key.RightArrow ? 0.01 : 0),
+                                Tool.crop-y + (e.text == Key.UpArrow ? -0.01 : e.text == Key.DownArrow ? 0.01 : 0));
+                        }
+                        accept
+                    }
+                }
+                if !Tool.crop-fixed: TouchArea {
+                    mouse-cursor: move;
+                    moved => {
+                        if (self.pressed) {
+                            box.move-to(Tool.crop-x + (self.mouse-x - self.pressed-x) / box.width, Tool.crop-y + (self.mouse-y - self.pressed-y) / box.height);
+                        }
+                    }
+                }
+                if !Tool.crop-fixed: Rectangle {
+                    x: parent.width - 16px;
+                    y: parent.height - 16px;
+                    width: 16px;
+                    height: 16px;
+                    background: Theme.accent;
+                    TouchArea {
+                        mouse-cursor: nwse-resize;
+                        moved => {
+                            if (self.pressed) {
+                                box.resize(Tool.crop-x + Tool.crop-w + (self.mouse-x - self.pressed-x) / box.width,
+                                    Tool.crop-y + Tool.crop-h + (self.mouse-y - self.pressed-y) / box.height);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component PagesPreview inherits Rectangle {
+    height: min(420px, content.preferred-height + 4px);
+    ScrollView {
+        content := Rectangle {
+            property <int> columns: max(1, floor(root.width / 132px));
+            preferred-height: ceil(Tool.pages.length / columns) * 176px;
+            height: self.preferred-height;
+            width: root.width - 16px;
+            for p[i] in Tool.pages: Rectangle {
+                x: mod(i, content.columns) * 132px;
+                y: floor(i / content.columns) * 176px;
+                width: 124px;
+                height: 168px;
+                border-radius: 6px;
+                border-width: 2px;
+                border-color: p.picked ? Theme.bad : Theme.border;
+                background: Theme.content;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: p.picked;
+                accessible-label: "Remove page " + (i + 1);
+                accessible-action-default => { Tool.toggle-page(i); }
+                fs := FocusScope {
+                    key-pressed(e) => {
+                        if (e.text == Key.Return || e.text == Key.Space) { Tool.toggle-page(i); return accept; }
+                        reject
+                    }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { Tool.toggle-page(i); } }
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+                    Image { source: p.picture; image-fit: contain; height: 132px; opacity: p.picked ? 0.35 : 1; }
+                    Label { text: p.picked ? "Remove " + (i + 1) : i + 1; font-size: 12px; horizontal-alignment: center; color: p.picked ? Theme.bad : Theme.title; }
+                }
+                FocusRing { shown: fs.has-focus; }
+            }
+        }
+    }
+}
+
+export component PreviewArea inherits Panel {
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        Label { text: Tool.preview == PreviewKind.pages ? "Click the pages to remove" : "Preview"; font-weight: 600; }
+        if Tool.preview == PreviewKind.trim: TrimPreview { }
+        if Tool.preview == PreviewKind.crop && Tool.has-picture: CropPreview { }
+        if Tool.preview == PreviewKind.pages: PagesPreview { }
+        if Tool.preview == PreviewKind.picture && Tool.has-picture: Image {
+            source: Tool.picture; height: 300px; image-fit: contain;
+            accessible-role: image; accessible-label: "Preview of the result";
+        }
+        if Tool.preview == PreviewKind.compare: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { text: "Play before"; enabled: !Tool.playing; clicked => { Tool.play-compare(false); } }
+            Button { text: "Play after"; enabled: !Tool.playing; clicked => { Tool.play-compare(true); } }
+            if Tool.playing: Button { text: "Stop"; clicked => { Tool.play-pause(); } }
+        }
+        if Tool.preview-note != "": Dim { text: Tool.preview-note; }
+    }
+}
