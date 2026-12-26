@@ -1116,11 +1116,11 @@ fn drag_result(i: i32) {
         let mut ui = None;
         with(|s| ui = Some(s.ui.clone_strong()));
         if let Some(ui) = ui {
-            let _ = ui.window().dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            ui.window().dispatch_event(slint::platform::WindowEvent::PointerReleased {
                 position: slint::LogicalPosition::new(-1.0, -1.0),
                 button: slint::platform::PointerEventButton::Left,
             });
-            let _ = ui.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
+            ui.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
         }
     });
 }
