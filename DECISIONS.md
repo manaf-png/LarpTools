@@ -89,3 +89,12 @@ How the app works and why, where the code alone does not show it.
 - The see-through window is Windows' own acrylic backdrop (11 22H2 and later); older versions get a solid
   window and no switch for it. High contrast always turns it off.
 - Snow is 36 plain rectangles moved 25 times a second, and only while the window is in front.
+
+## Speed
+
+- Measured with `cargo run --release --example bench -- <folder>`; run it before and after a change.
+- Batches work on up to six files at once, except video (one video already fills the processor) and
+  downloads. More than six gained little and costs about 350 MB per photo.
+- Split PDF cuts equal parts in one qpdf run. It was one run per page.
+- H.264 stays on the processor. The graphics card is about five times faster, but the same settings give
+  a different size and quality, so that would have to be a choice for the user.

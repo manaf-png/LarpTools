@@ -15,6 +15,7 @@ use pdfium_render::prelude::*;
 use crate::choices;
 use crate::ctx::Ctx;
 use crate::error::{Error, Result};
+use crate::jobs::parts;
 use crate::output::Pending;
 use crate::preview::{Picture, fit};
 use crate::process::{self, Finished};
@@ -363,6 +364,24 @@ impl Tool for Split {
         ctx.need_space(src, std::fs::metadata(src)?.len())?;
         let out = ctx.output_folder(src, "-split")?;
         let width = pages.to_string().len();
+        let n = ranges.len();
+        let by = o.choice::<SplitBy>("by");
+        // qpdf cuts equal parts in one go, with the same names. It would replace a %d in the folder name.
+        if by != SplitBy::Ranges && !out.path().to_string_lossy().contains("%d") {
+            let step = if by == SplitBy::Each { 1 } else { (o.number("count") as u32).max(1) };
+            let mut args = args![src];
+            args.extend(password_arg(input, src));
+            args.extend(args![format!("--split-pages={step}"), out.path().join("page.pdf")]);
+            qpdf(ctx, src, &args)?;
+            if step > 1 && pages % step == 1 {
+                // qpdf calls a last page on its own "5-5".
+                let file = |part: String| out.path().join(format!("page-{part}.pdf"));
+                std::fs::rename(file(format!("{pages}-{pages}")), file(pages.to_string()))?;
+            }
+            return Ok(
+                Output::file(out.commit()?).note(format!("{n} {}", if n == 1 { "file" } else { "files" }))
+            );
+        }
         for (i, (a, b)) in ranges.iter().enumerate() {
             let part = if a == b { format!("{a:0width$}") } else { format!("{a:0width$}-{b:0width$}") };
             // Two equal ranges are allowed, so the number may repeat.
@@ -376,7 +395,6 @@ impl Tool for Split {
             qpdf(ctx, src, &args)?;
             ctx.progress((i + 1) as f32 / ranges.len() as f32, "");
         }
-        let n = ranges.len();
         Ok(Output::file(out.commit()?).note(format!("{n} {}", if n == 1 { "file" } else { "files" })))
     }
 }
@@ -561,17 +579,19 @@ impl Tool for Compress {
         ctx.progress(0.1, "");
         let shown = shown_sizes(&doc);
         let ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
-        for (i, id) in ids.iter().enumerate() {
-            ctx.check()?;
+        let smaller = Mutex::new(Vec::new());
+        parts(ctx, ids.len(), (0.1, 0.9), |i| {
+            let id = &ids[i];
             let new = match doc.objects.get(id) {
                 Some(Object::Stream(s)) => shrink(&doc, s, shown.get(id).copied(), dpi, quality),
                 _ => None,
             };
             if let Some(s) = new {
-                doc.objects.insert(*id, Object::Stream(s));
+                smaller.lock().unwrap_or_else(PoisonError::into_inner).push((*id, Object::Stream(s)));
             }
-            ctx.progress(0.1 + 0.8 * (i + 1) as f32 / ids.len() as f32, "");
-        }
+            Ok(())
+        })?;
+        doc.objects.extend(smaller.into_inner().unwrap_or_else(PoisonError::into_inner));
         let work = ctx.output(src, "", "pdf")?;
         doc.save(work.path())?;
         let out = ctx.output(src, "-compressed", "pdf")?;
@@ -1174,8 +1194,9 @@ impl Tool for ToImages {
         let png = o.choice::<StillFormat>("format") == StillFormat::Png;
         let out = ctx.output_folder(src, "-pages")?;
         let digits = total.to_string().len();
-        for (i, n) in pages.iter().enumerate() {
-            ctx.check()?;
+        // PDFium draws one page at a time, but saving the pictures is most of the work.
+        parts(ctx, pages.len(), (0.0, 1.0), |i| {
+            let n = pages[i];
             let pic = with_pdfium(ctx, |p| {
                 let doc = open(p, input, src)?;
                 let page = doc.pages().get((n - 1) as _).map_err(pdf_err)?;
@@ -1194,8 +1215,8 @@ impl Tool for ToImages {
                 rgb.write_with_encoder(JpegEncoder::new_with_quality(std::fs::File::create(&file)?, 90))
             };
             saved.map_err(|e| Error::with("A page could not be saved. Check the free disk space.", e))?;
-            ctx.progress((i + 1) as f32 / pages.len() as f32, "");
-        }
+            Ok(())
+        })?;
         let n = pages.len();
         Ok(Output::file(out.commit()?).note(format!("{n} {}", if n == 1 { "picture" } else { "pictures" })))
     }

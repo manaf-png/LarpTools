@@ -46,7 +46,7 @@ fn magick(ctx: &Ctx, input: &str, data: &[u8], args: &[&str], format: &str) -> R
     Ok(out.stdout)
 }
 
-/// Facts about a picture, before rotation is applied.
+/// Facts about a picture, with the size as it is seen.
 struct Meta {
     format: String,
     width: u32,
@@ -65,8 +65,9 @@ struct Source {
 impl Source {
     fn open(ctx: &Ctx, path: &Path) -> Result<Self> {
         let data = std::fs::read(path)?;
-        const ASK: &[&str] = &["-auto-orient", "-format", "%m|%w|%h|%n|%[colorspace]|%[profile:icc]\n"];
-        let text = magick(ctx, "-", &data, ASK, "info").map_err(|e| {
+        // -ping reads the header only, so the size is still the one before rotation.
+        const ASK: &[&str] = &["-format", "%m|%w|%h|%n|%[colorspace]|%[profile:icc]|%[orientation]\n"];
+        let text = magick(ctx, "-ping", &data, &[&["-"], ASK].concat(), "info").map_err(|e| {
             let details = e.details().to_string();
             Error::with(
                 format!("{} could not be opened. It may be damaged or not a picture.", name(path)),
@@ -76,7 +77,7 @@ impl Source {
         let text = String::from_utf8_lossy(&text).into_owned();
         let mut f = text.lines().next().unwrap_or_default().split('|');
         let mut next = || f.next().unwrap_or_default().trim().to_string();
-        let meta = Meta {
+        let mut meta = Meta {
             format: next().to_lowercase(),
             width: next().parse().unwrap_or(0),
             height: next().parse().unwrap_or(0),
@@ -84,6 +85,9 @@ impl Source {
             cmyk: next().eq_ignore_ascii_case("cmyk"),
             icc: !next().is_empty(),
         };
+        if matches!(next().as_str(), "LeftTop" | "RightTop" | "RightBottom" | "LeftBottom") {
+            std::mem::swap(&mut meta.width, &mut meta.height);
+        }
         Ok(Self { data, meta })
     }
 
@@ -615,8 +619,9 @@ fn strip(ctx: &Ctx, s: &Source) -> Result<Vec<u8>> {
     let profile = work.0.join("p.icc");
     let profile_arg = profile.to_string_lossy().into_owned();
     let mut ops = vec!["-strip"];
-    if s.meta.icc {
-        std::fs::write(&profile, magick(ctx, "-[0]", &s.data, &[], "icc")?)?;
+    // Asked for directly: the quick header read does not see profiles in WebP. An error means there is none.
+    if let Ok(icc) = magick(ctx, "-[0]", &s.data, &[], "icc") {
+        std::fs::write(&profile, icc)?;
         ops.extend(["-profile", &profile_arg]);
     }
     s.render(ctx, &ops, s.keep())

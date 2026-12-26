@@ -91,6 +91,16 @@ fn merge_keeps_order_and_bookmarks() {
 fn split_three_ways() {
     let d = Dir::new();
     let src = pdf(&d, "100%d five.pdf", 5, "P");
+    let names = |set: &dyn Fn(&mut workbench_core::tool::Options)| {
+        let mut n: Vec<_> = std::fs::read_dir(d.one("split-pdf", &src, |o| set(o)))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        n.sort();
+        n.join(" ")
+    };
+    assert_eq!(names(&|_| {}), "page-1.pdf page-2.pdf page-3.pdf page-4.pdf page-5.pdf");
+    assert_eq!(names(&|o| drop(o.set("by", choice("Every")))), "page-1-2.pdf page-3-4.pdf page-5.pdf");
     let run = |set: &dyn Fn(&mut workbench_core::tool::Options)| {
         let dir = d.one("split-pdf", &src, |o| set(o));
         let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
