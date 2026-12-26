@@ -1,4 +1,4 @@
-# Checks, builds and packs one setup exe into dist\. Run tools\fetch-binaries.ps1 first.
+# Checks, builds and packs a setup exe and a portable exe into dist\. Run tools\fetch-binaries.ps1 first.
 param([switch]$SkipChecks)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -34,7 +34,23 @@ try {
     Copy-Item (Join-Path $meta.target_directory 'release\workbench.exe') (Join-Path $stage "$name.exe")
     Copy-Item bin-tools $stage -Recurse
     Get-ChildItem $stage -Recurse -Force -Filter .sha256 | Remove-Item -Force
-    Copy-Item THIRD_PARTY.md (Join-Path $stage 'THIRD_PARTY.txt')
+    Copy-Item THIRD_PARTY.md (Join-Path $stage 'bin-tools\THIRD_PARTY.txt')
+    Invoke-Step 'Portable' {
+        $zip = Join-Path $stage 'pack.zip'
+        & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $stage bin-tools
+        if ($LASTEXITCODE) { return }
+        # exe, zip, zip length, marker: read back by crates\core\src\portable.rs
+        $out = [IO.File]::Create((Join-Path $PSScriptRoot "dist\$name-$version-portable.exe"))
+        try {
+            foreach ($f in (Join-Path $stage "$name.exe"), $zip) {
+                $in = [IO.File]::OpenRead($f)
+                try { $in.CopyTo($out) } finally { $in.Dispose() }
+            }
+            $out.Write([BitConverter]::GetBytes([long](Get-Item $zip).Length), 0, 8)
+            $out.Write([Text.Encoding]::ASCII.GetBytes('WBPACK01'), 0, 8)
+        } finally { $out.Dispose() }
+        Remove-Item $zip
+    }
     Invoke-Step 'Installer' { & $iscc /Qp "/DAppName=$name" "/DAppVersion=$version" "/DStage=$stage" installer\setup.iss }
 } finally { Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue }
-Get-Item "dist\$name-$version-setup.exe" | ForEach-Object { "{0}  {1:N0} MB" -f $_.FullName, ($_.Length / 1MB) }
+Get-Item "dist\$name-$version-*.exe" | ForEach-Object { "{0}  {1:N0} MB" -f $_.FullName, ($_.Length / 1MB) }

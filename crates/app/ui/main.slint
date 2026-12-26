@@ -1,4 +1,4 @@
-import { LineEdit, Button, ProgressIndicator, Palette } from "std-widgets.slint";
+import { LineEdit, Button, ProgressIndicator, Palette, Spinner } from "std-widgets.slint";
 import { Theme, Icon, Label, Dim, FocusRing, Panel, IconButton } from "theme.slint";
 import { App, Tool, Prefs, Nav } from "state.slint";
 import { HomePage } from "home.slint";
@@ -132,6 +132,20 @@ export component MainWindow inherits Window {
         border-width: 3px;
         border-color: Theme.accent;
         Label { text: App.drop-hint; font-size: 22px; font-weight: 600; }
+    }
+    if App.busy-text != "": Rectangle {
+        background: Theme.content;
+        TouchArea { }
+        busy := FocusScope {
+            init => { self.focus(); }
+            capture-key-pressed => { accept }
+            VerticalLayout {
+                alignment: center;
+                spacing: 18px;
+                if !App.busy-failed: HorizontalLayout { alignment: center; Spinner { indeterminate: true; width: 44px; height: 44px; } }
+                Label { text: App.busy-text; font-size: 18px; horizontal-alignment: center; wrap: word-wrap; accessible-role: text; }
+            }
+        }
     }
     if App.ask-title != "": Rectangle {
         background: #00000090;

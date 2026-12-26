@@ -22,8 +22,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 `fetch-binaries.ps1` downloads pinned versions of ffmpeg, yt-dlp, deno, qpdf, ImageMagick and PDFium and checks their
-SHA-256. `build.ps1` runs format, lint and tests, then makes `dist\Workbench-<version>-setup.exe`. It installs for the
-current user and needs no admin rights. `-SkipChecks` leaves out the checks.
+SHA-256. `build.ps1` runs format, lint and tests, then makes two files in `dist`:
+
+- `Workbench-<version>-setup.exe`, a normal Windows installer with a Start menu entry and an uninstaller. It installs
+  for the current user and needs no admin rights.
+- `Workbench-<version>-portable.exe`, the whole app in one file. The first start takes a little longer, because it
+  unpacks its programs to `%LOCALAPPDATA%\Workbench`.
+
+ `-SkipChecks` leaves out the checks.
 
 ## Run from source
 

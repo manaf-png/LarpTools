@@ -5,6 +5,7 @@ pub mod describe;
 pub mod error;
 pub mod jobs;
 pub mod output;
+pub mod portable;
 pub mod preview;
 pub mod probe;
 pub mod process;

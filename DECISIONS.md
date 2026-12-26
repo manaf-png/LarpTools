@@ -77,3 +77,10 @@ How the app works and why, where the code alone does not show it.
 - yt-dlp updates itself in the install folder, which needs no admin rights in a per-user install.
 - Uninstalling keeps settings, logs and results.
 - The exe and setup are not signed, so Windows SmartScreen may warn when they are shared.
+
+## Portable exe
+
+- `build.ps1` also makes one exe that needs no installation: the app with the bundled programs added to
+  its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\Workbench\components-<version>`,
+  because Windows can only run programs that are files on disk. Later starts use that folder.
+- Settings and logs stay in `%LOCALAPPDATA%\Workbench` for both versions.

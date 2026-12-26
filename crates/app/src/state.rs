@@ -13,6 +13,7 @@ use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use workbench_core::ctx::{Bins, Ctx};
 use workbench_core::jobs::JobQueue;
 use workbench_core::output::OutputDir;
+use workbench_core::portable::Pack;
 use workbench_core::settings::{Settings, Theme as ThemeChoice, Window};
 use workbench_core::tool::{Category, InputKind, Tool as CoreTool};
 use workbench_core::{APP_NAME, process, tools, win};
@@ -112,7 +113,42 @@ impl State {
         self.show_prefs();
         self.apply_theme();
         self.go("home");
-        self.check_components();
+        self.unpack_portable();
+    }
+
+    /// The portable exe brings its programs along and unpacks them on the first start.
+    fn unpack_portable(&mut self) {
+        let Some(pack) = std::env::current_exe().ok().and_then(|e| Pack::find(&e)) else {
+            self.check_components();
+            return;
+        };
+        let ready = pack.folder(&self.data_dir);
+        if ready.is_dir() {
+            self.bins = Bins::in_dir(&ready);
+            self.check_components();
+            return;
+        }
+        let app = self.ui.global::<App>();
+        app.set_busy_text("Getting ready. This happens only on the first start.".into());
+        let data = self.data_dir.clone();
+        std::thread::spawn(move || {
+            let done = pack.unpack(&data);
+            post(move |s| {
+                let text = match done {
+                    Ok(dir) => {
+                        s.bins = Bins::in_dir(&dir);
+                        s.check_components();
+                        String::new()
+                    }
+                    Err(e) => {
+                        tracing::error!(%e, details = e.details(), "first start failed");
+                        s.ui.global::<App>().set_busy_failed(true);
+                        e.to_string()
+                    }
+                };
+                s.ui.global::<App>().set_busy_text(text.into());
+            });
+        });
     }
 
     pub fn hwnd(&self) -> isize {

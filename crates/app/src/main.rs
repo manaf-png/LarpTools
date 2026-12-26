@@ -106,9 +106,11 @@ fn wire(ui: &MainWindow) {
         win::open(data_dir().join("logs").as_os_str());
     });
     prefs.on_open_licences(|| {
-        let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("THIRD_PARTY.txt")));
-        let file = beside.filter(|f| f.exists()).unwrap_or_else(|| "THIRD_PARTY.md".into());
-        win::open(file.as_os_str());
+        with(|s| {
+            let shipped = s.bins.pdfium.ancestors().nth(2).map(|d| d.join("THIRD_PARTY.txt"));
+            let file = shipped.filter(|f| f.exists()).unwrap_or_else(|| "THIRD_PARTY.md".into());
+            win::open(file.as_os_str());
+        });
     });
     prefs.on_update_ytdlp(|| with(|s| s.update_ytdlp()));
     toolpage::wire(ui);
