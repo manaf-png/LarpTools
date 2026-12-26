@@ -360,7 +360,7 @@ export component TextToolPage inherits Rectangle {
         Header { }
         if Tool.options.length > 0: opts := Rectangle {
             height: min(inner.preferred-height + 4px, 290px, root.height * 0.45);
-            ScrollView { inner := Options { width: opts.width - 16px; height: self.preferred-height; } }
+            ScrollView { inner := Options { x: 0; width: opts.width - 16px; height: self.preferred-height; } }
         }
         HorizontalLayout {
             spacing: 14px;

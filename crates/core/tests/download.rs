@@ -47,6 +47,8 @@ fn looks_up_title_length_and_picture() {
     assert_eq!(look_up(&c, "https://x.test/list").unwrap().playlist, Some(57));
     let e = look_up(&c, "https://x.test/offline").unwrap_err();
     assert!(e.to_string().contains("internet connection"));
+    let e = look_up(&c, "https://x.test/busy").unwrap_err();
+    assert!(e.to_string().contains("limiting"));
 }
 
 #[test]

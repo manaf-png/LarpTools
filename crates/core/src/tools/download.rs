@@ -67,6 +67,8 @@ fn explain(log: &str) -> Error {
             "The site could not be reached. Check the internet connection and try again."
         } else if has(&["unsupported url", "not a valid url"]) {
             "No video was found at this link. Open it in a browser and check it."
+        } else if has(&["not a bot", "too many requests", "429"]) {
+            "The site is limiting downloads from this connection right now. Wait a while and try again."
         } else if has(&["private video", "sign in", "login", "members-only", "log in"]) {
             "This video needs an account, so it cannot be downloaded here."
         } else if has(&["drm"]) {

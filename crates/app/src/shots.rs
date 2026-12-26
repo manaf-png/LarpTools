@@ -57,6 +57,20 @@ pub fn maybe_start(ui: &MainWindow) {
             with(|s| hwnd = s.hwnd());
             println!("drop: {:?}", workbench_core::win::simulate_drop(hwnd, &[f.into()]));
             pending = Some("drop".into());
+        } else if let Some(link) = step.strip_prefix("link:") {
+            ui.global::<crate::Tool>().set_links(link.into());
+            with(|s| s.look_up());
+            pending = Some("link".into());
+        } else if let Some(text) = step.strip_prefix("find:") {
+            ui.global::<crate::App>().set_query(text.into());
+            with(|s| s.search(text));
+            pending = Some("find".into());
+        } else if let Some(wh) = step.strip_prefix("size:") {
+            if let Some((Ok(w), Ok(h))) = wh.split_once('x').map(|(w, h)| (w.parse(), h.parse())) {
+                ui.window().set_size(slint::LogicalSize::new(w, h));
+            }
+        } else if step == "contrast" {
+            ui.global::<crate::Theme>().set_high_contrast(true);
         } else if step == "away" {
             with(|s| s.focused = false);
         } else if step == "toasts" {

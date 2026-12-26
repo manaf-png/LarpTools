@@ -108,7 +108,7 @@ impl State {
         app.set_categories(ModelRc::new(VecModel::from(nav)));
 
         let prefs = self.ui.global::<Prefs>();
-        prefs.set_licences(include_str!("../../../THIRD_PARTY.md").into());
+        prefs.set_licences(include_str!("../../../tools/third-party-head.md").into());
         self.show_prefs();
         self.apply_theme();
         self.go("home");
@@ -398,8 +398,11 @@ impl State {
     }
 
     pub fn apply_theme(&self) {
-        self.ui.global::<Theme>().set_high_contrast(win::high_contrast());
-        self.ui.set_theme_mode(self.settings.theme as i32);
+        let contrast = win::high_contrast();
+        self.ui.global::<Theme>().set_high_contrast(contrast);
+        // Our high contrast colours are light on black, so the built-in controls must be dark too.
+        let mode = if contrast { ThemeChoice::Dark } else { self.settings.theme };
+        self.ui.set_theme_mode(mode as i32);
     }
 
     /// Asks each bundled program for its version, off the interface thread.

@@ -13,6 +13,10 @@ fn main() {
     let dir = PathBuf::from(after("-P").unwrap());
     let log = std::env::var_os("FAKE_YTDLP_LOG").map(PathBuf::from);
 
+    if link.contains("busy") {
+        eprintln!("ERROR: Sign in to confirm you\u{2019}re not a bot. Use --cookies");
+        std::process::exit(1);
+    }
     if link.contains("offline") {
         eprintln!("ERROR: Unable to download webpage: [Errno 11001] getaddrinfo failed");
         std::process::exit(1);

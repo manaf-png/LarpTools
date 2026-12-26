@@ -1004,7 +1004,7 @@ impl Tool for PageNumbers {
         const I: ToolInfo = info(
             "page-numbers",
             "Page Numbers",
-            "\u{E8EF}",
+            "\u{E8A5}",
             "Print a number on every page, where and how you like.",
             &["number", "footer", "header", "count", "pagination"],
         );

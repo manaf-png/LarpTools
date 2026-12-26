@@ -350,7 +350,7 @@ impl Tool for Normalize {
             "normalize-audio",
             "Normalize Volume",
             "\u{E9E9}",
-            "Bring recordings to one comfortable loudness (-16 LUFS).",
+            "Bring recordings to the same comfortable loudness (-16 LUFS).",
             &["loudness", "level", "lufs", "even", "podcast", "volume"],
         );
         &I
