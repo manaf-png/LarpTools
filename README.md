@@ -4,6 +4,7 @@
   <p><b>48 file tools for Windows in one app. Free, offline, and your files never leave your PC.</b></p>
   <a href="../../releases"><img src="https://img.shields.io/github/v/release/manaf-png/LarpTools?include_prereleases&label=version&style=flat-square" alt="Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/manaf-png/LarpTools?label=licence&style=flat-square" alt="Licence"></a>
+  <a href="#speed"><img src="https://img.shields.io/badge/written%20in-Rust-orange?style=flat-square" alt="Written in Rust"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat-square" alt="Platform: Windows 10 and 11"></a>
 </div>
 
@@ -16,6 +17,7 @@
 - **All in one window**: Video, audio, image, PDF, download and developer tools, with one search box
 - **Private**: No uploads, no account, no telemetry, and no watermark unless you add one
 - **Safe for your originals**: Files are never changed or replaced, results are saved as new files
+- **Written in Rust**: One native Windows program, fast to open and without a browser engine inside
 - **Made for batches**: Drop in many files or a whole folder, and one bad file does not stop the rest
 - **Nothing else to install**: The programs it needs are included
 - **Looks how you like**: Light and dark, four colours, a see-through window on Windows 11, and light snow
@@ -50,13 +52,22 @@ Get-FileHash .\LarpTools-<version>-setup.exe
 
 ## Speed
 
-Measured on one PC with a Ryzen 5 5600. Yours may be faster or slower.
+LarpTools is written in Rust. It works on up to six photos, songs or PDFs at once and uses several processor cores for large PDFs.
 
-| Job | Time |
-|---|---|
-| Split a 200-page PDF | 0.38 s |
-| Convert 12 photos of 12 megapixels to WebP | 2.6 s |
-| Convert 12 three-minute songs to MP3 | 2.6 s |
+These are times from before and after that work went in, measured on one PC with a Ryzen 5 5600. Yours may be faster or slower.
+
+| Job | Before | Now | |
+|---|---|---|---|
+| Split a 200-page PDF | 11.9 s | **0.38 s** | 31x faster |
+| Remove metadata from 12 photos | 3.7 s | **0.69 s** | 5.4x faster |
+| Convert 12 photos to WebP | 13.6 s | **2.6 s** | 5.2x faster |
+| Compress 12 photos | 6.2 s | **1.2 s** | 5.1x faster |
+| Normalize 12 songs | 28.2 s | **6.0 s** | 4.7x faster |
+| Convert 12 songs to MP3 | 11.0 s | **2.6 s** | 4.2x faster |
+| Compress a 200-page PDF | 3.6 s | **1.1 s** | 3.1x faster |
+| Turn a 200-page PDF into pictures | 5.2 s | **2.5 s** | 2.1x faster |
+
+Photos were 12 megapixels and songs three minutes long. Video tools use the whole processor for one video at a time.
 
 ## Features in Detail
 
