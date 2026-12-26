@@ -22,3 +22,12 @@ How the app works and why, where the code alone does not show it.
 - PDFium is pinned to build 8179, the newest one `pdfium-render` 0.9.8 has bindings for.
 - Dependencies are built with `opt-level = 2` in debug builds, otherwise hashing and images crawl.
 - Times and page ranges are not remembered between files, because they belong to one file.
+
+## Video and audio
+
+- **AAC method pinned to `twoloop`**: the default in ffmpeg 9.1 (`nmr`) can loop forever on mono sound
+  that follows silence. A test covers it.
+- "720p" and the like set the short side, so upright phone clips keep a sensible size.
+- HDR clips are converted to normal colour when they are re-encoded to H.264.
+- Reverse Video always works in pieces of about 400 MB of raw frames, so memory stays bounded.
+- Ogg covers are written as a `METADATA_BLOCK_PICTURE` tag, because ffmpeg cannot write them itself.

@@ -14,12 +14,12 @@ fn ctx(bins: &Bins, cancel: &Cancel) -> Ctx {
     Ctx::new(bins.clone(), OutputDir::Dated, cancel.clone(), |_, _| {})
 }
 
-fn sound(ctx: &Ctx, path: &Path, range: (f64, f64)) -> Result<()> {
+fn sound(ctx: &Ctx, path: &Path, range: (f64, f64), filter: Option<&str>) -> Result<()> {
     let no_device = |e: String| Error::with("No sound device is ready.", e);
     let sink = rodio::DeviceSinkBuilder::open_default_sink().map_err(|e| no_device(e.to_string()))?;
     let player = rodio::Player::connect_new(sink.mixer());
     let (Some(ch), Some(rate)) = (NonZeroU16::new(2), NonZeroU32::new(PCM_RATE)) else { return Ok(()) };
-    preview::pcm(ctx, path, range, |samples| {
+    preview::pcm(ctx, path, range, filter, |samples| {
         while player.len() > 6 {
             std::thread::sleep(Duration::from_millis(15));
             ctx.check()?;
@@ -41,6 +41,7 @@ pub fn play(
     path: PathBuf,
     range: (f64, f64),
     video: Option<(u32, u32)>,
+    filter: Option<String>,
     on_tick: impl Fn(f64, Option<Picture>) + Send + 'static,
     on_end: impl FnOnce() + Send + 'static,
 ) -> Cancel {
@@ -50,7 +51,7 @@ pub fn play(
         let audio = {
             let (ctx, path) = (ctx(&bins, &token), path.clone());
             std::thread::spawn(move || {
-                if let Err(e) = sound(&ctx, &path, range)
+                if let Err(e) = sound(&ctx, &path, range, filter.as_deref())
                     && !matches!(e, Error::Cancelled)
                 {
                     tracing::info!(%e, "no preview sound");

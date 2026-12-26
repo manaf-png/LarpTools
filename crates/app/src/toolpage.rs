@@ -14,6 +14,7 @@ use workbench_core::tool::{
     Input, InputKind, Kind, OptionDef, Options, Output, Preview, Tool as CoreTool, Value, format_size,
     format_time, parse_time, validate,
 };
+use workbench_core::tools::audio;
 use workbench_core::{Error, tools, win};
 
 use crate::state::{State, dialog, post, with};
@@ -725,6 +726,10 @@ impl State {
         } else if kind != Preview::Watermark {
             return;
         }
+        if kind == Preview::AudioCompare {
+            self.refresh();
+            return;
+        }
         t.preview.load.cancel();
         let load = Cancel::default();
         t.preview.load = load.clone();
@@ -807,7 +812,7 @@ impl State {
         self.changed();
     }
 
-    fn play(&mut self, path: PathBuf, range: (f64, f64)) {
+    fn play(&mut self, path: PathBuf, range: (f64, f64), filter: Option<String>) {
         let bins = self.bins.clone();
         let Some(t) = self.cur() else { return };
         t.stop_player();
@@ -835,7 +840,7 @@ impl State {
                 }
             });
         };
-        t.preview.player = Some(player::play(bins, path, range, video, tick, end));
+        t.preview.player = Some(player::play(bins, path, range, video, filter, tick, end));
         self.refresh_preview();
     }
 
@@ -850,8 +855,21 @@ impl State {
         let from = if p.position >= p.start && p.position < p.end - 0.2 { p.position } else { p.start };
         if let Some(path) = p.key.clone() {
             let range = (from, p.end);
-            self.play(path, range);
+            self.play(path, range, None);
         }
+    }
+
+    /// Ten seconds of the first file, as it is or cleaned.
+    fn play_compare(&mut self, after: bool) {
+        let Some(t) = self.cur() else { return };
+        let Some(path) = t.preview.key.clone() else { return };
+        let len = t.preview.duration;
+        let from = if len > 40.0 { len / 4.0 } else { 0.0 };
+        let filter = after.then(|| {
+            let clean = audio::clean_filter(t.options.choice("strength"));
+            format!("{clean},loudnorm=I=-16:TP=-1.5:LRA=11")
+        });
+        self.play(path, (from, (from + 10.0).min(len)), filter);
     }
 
     fn crop_moved(&mut self) {
@@ -1301,5 +1319,6 @@ pub fn wire(ui: &MainWindow) {
     g.on_trim_changed(|| with(State::trim_moved));
     g.on_seek(|t| with(|s| s.seek(f64::from(t))));
     g.on_play_pause(|| with(State::play_pause));
+    g.on_play_compare(|after| with(|s| s.play_compare(after)));
     g.on_crop_changed(|| with(State::crop_moved));
 }

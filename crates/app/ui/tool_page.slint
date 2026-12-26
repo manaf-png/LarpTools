@@ -77,9 +77,9 @@ component OptionRow inherits HorizontalLayout {
 component Options inherits Panel {
     VerticalLayout {
         padding: 16px;
-        spacing: 14px;
         Label { text: "Options"; font-weight: 600; }
         for opt[i] in Tool.options: VerticalLayout {
+            if opt.visible: Rectangle { height: 14px; }
             if opt.visible: OptionRow { opt: opt; index: i; }
         }
     }

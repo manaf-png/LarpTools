@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 
 use std::sync::mpsc;
@@ -130,7 +131,7 @@ fn frames_waveform_and_pcm_arrive_over_the_pipe() {
     let bars = preview::waveform(&d.ctx(), &src, 2.0, 50).unwrap();
     assert!(bars.iter().filter(|b| **b > 0.05).count() > 45);
     let mut n = 0;
-    preview::pcm(&d.ctx(), &src, (0.0, 1.0), |s| {
+    preview::pcm(&d.ctx(), &src, (0.0, 1.0), None, |s| {
         n += s.len();
         Ok(())
     })

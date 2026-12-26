@@ -114,3 +114,62 @@ pub fn defaults(tool: &dyn Tool) -> Options {
 pub fn sha(path: &Path) -> String {
     hash_reader(Algorithm::Sha256, std::fs::File::open(path).unwrap(), |_| Ok(())).unwrap()
 }
+
+/// Average level in dB of a stretch of a file, by ffmpeg's own meter.
+pub fn mean_db(path: &Path, start: f64, len: f64) -> f64 {
+    let out = Command::new(Bins::locate().ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-ss", &start.to_string(), "-t", &len.to_string(), "-i"])
+        .arg(path)
+        .args(["-vn", "-af", "volumedetect", "-f", "null", "-"])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stderr).into_owned();
+    let v = log.split("mean_volume: ").nth(1).unwrap_or_else(|| panic!("{log}"));
+    v.split(' ').next().unwrap().parse().unwrap()
+}
+
+/// Average colour of one frame.
+pub fn frame_color(path: &Path, at: f64) -> [u8; 3] {
+    let out = Command::new(Bins::locate().ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-ss", &at.to_string(), "-i"])
+        .arg(path)
+        .args([
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=1:1:flags=area",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "pipe:1",
+        ])
+        .output()
+        .unwrap();
+    out.stdout[..3].try_into().unwrap()
+}
+
+/// Loudness in LUFS.
+pub fn lufs(path: &Path) -> f64 {
+    let out = Command::new(Bins::locate().ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-i"])
+        .arg(path)
+        .args(["-vn", "-af", "ebur128", "-f", "null", "-"])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stderr).into_owned();
+    let v = log.rsplit("I:").next().unwrap().trim();
+    v.split(' ').next().unwrap().parse().unwrap()
+}
+
+/// The dominant frequency of a clean tone, from zero crossings.
+pub fn pitch(d: &Dir, path: &Path, at: f64) -> f64 {
+    let mut left = Vec::new();
+    workbench_core::preview::pcm(&d.ctx(), path, (at, at + 0.5), None, |s| {
+        left.extend(s.iter().step_by(2).copied());
+        Ok(())
+    })
+    .unwrap();
+    let ups = left.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+    ups as f64 / (left.len() as f64 / 44_100.0)
+}

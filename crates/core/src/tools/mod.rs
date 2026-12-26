@@ -1,5 +1,6 @@
 //! Every tool, in the order the app shows them.
 
+pub mod audio;
 pub mod dev;
 pub mod ffmpeg;
 pub mod video;
@@ -8,7 +9,30 @@ use std::path::Path;
 
 use crate::tool::Tool;
 
-pub static TOOLS: &[&dyn Tool] = &[&video::Mute, &dev::HashFiles];
+pub static TOOLS: &[&dyn Tool] = &[
+    &video::Compress,
+    &video::Convert,
+    &video::Trim,
+    &video::Resize,
+    &video::Mute,
+    &video::ToGif,
+    &video::ExtractAudio,
+    &video::Speed,
+    &video::Merge,
+    &video::Rotate,
+    &video::Crop,
+    &video::ExtractFrames,
+    &video::Reverse,
+    &video::MediaInfo,
+    &audio::Convert,
+    &audio::Trim,
+    &audio::Normalize,
+    &audio::Volume,
+    &audio::Speed,
+    &audio::CleanUp,
+    &audio::Merge,
+    &dev::HashFiles,
+];
 
 pub fn find(id: &str) -> Option<&'static dyn Tool> {
     TOOLS.iter().copied().find(|t| t.info().id == id)

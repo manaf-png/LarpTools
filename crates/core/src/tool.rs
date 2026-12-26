@@ -90,6 +90,31 @@ pub struct ToolInfo {
 }
 
 impl ToolInfo {
+    /// A tool that takes any number of files, one at a time, with no preview.
+    #[allow(clippy::too_many_arguments)]
+    pub const fn new(
+        id: &'static str,
+        name: &'static str,
+        category: Category,
+        icon: &'static str,
+        extensions: &'static [&'static str],
+        description: &'static str,
+        keywords: &'static [&'static str],
+    ) -> Self {
+        let (input, preview) = (InputKind::Each, Preview::None);
+        Self { id, name, description, category, icon, keywords, extensions, input, preview }
+    }
+
+    pub const fn input(mut self, input: InputKind) -> Self {
+        self.input = input;
+        self
+    }
+
+    pub const fn preview(mut self, preview: Preview) -> Self {
+        self.preview = preview;
+        self
+    }
+
     pub fn accepts(&self, path: &std::path::Path) -> bool {
         match self.input {
             InputKind::Text { files: false } | InputKind::Links => false,

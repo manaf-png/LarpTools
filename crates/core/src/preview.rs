@@ -83,10 +83,14 @@ pub fn pcm(
     ctx: &Ctx,
     path: &Path,
     (at, end): (f64, f64),
+    filter: Option<&str>,
     mut on_samples: impl FnMut(Vec<f32>) -> Result<()>,
 ) -> Result<()> {
     let mut c = base(ctx, path, at);
     c.args(["-t", &format!("{:.3}", (end - at).max(0.0)), "-vn", "-ac", "2"]);
+    if let Some(f) = filter {
+        c.args(["-af", f]);
+    }
     c.args(["-ar", &PCM_RATE.to_string(), "-f", "f32le", "pipe:1"]);
     let mut buf = Vec::new();
     process::run_chunks(ctx, &mut c, None, |chunk| {
