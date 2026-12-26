@@ -53,3 +53,27 @@ How the app works and why, where the code alone does not show it.
 - Watermark text covers Latin, Greek and Cyrillic. Other scripts are refused with a clear message,
   because they need fonts and shaping that PDFium does not do.
 - Compress PDF leaves CMYK, indexed, JPEG 2000 and fax images as they are.
+
+## Download and developer tools
+
+- A link travels through the app as if it were a file path. The list, queue, retry and errors then work
+  the same as for files.
+- yt-dlp runs with `--ignore-config` and without plugins, so a user's own setup cannot change results.
+- YouTube sometimes answers with a bot check. The app says so and does not try to get around it.
+- "Prefer H.264" can mean a lower resolution than the newest formats offer. The option says so.
+- JSON: when a key appears twice in one object, only the last one is kept.
+
+## Interface
+
+- Slint does not scroll to a control that gets keyboard focus, so small wrappers in `theme.slint` do.
+- "Preview" in Clean Up Audio plays a ten second stretch with one-pass loudness, so it starts at once.
+  The saved file uses the two-pass version.
+- Developer tools show results as you type and have no Start button. UUID has "Generate again".
+- `--shots` exists in debug builds only.
+
+## Installer
+
+- The app exe is named after `APP_NAME`; the Cargo package stays `workbench`.
+- yt-dlp updates itself in the install folder, which needs no admin rights in a per-user install.
+- Uninstalling keeps settings, logs and results.
+- The exe and setup are not signed, so Windows SmartScreen may warn when they are shared.
