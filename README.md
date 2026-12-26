@@ -226,6 +226,10 @@ After changing dependencies, run `tools\licences.ps1` to rebuild `THIRD_PARTY.md
 
 </details>
 
+## Credits
+
+Made by [manaf-png](https://github.com/manaf-png), with [Claude](https://github.com/claude) as co-author.
+
 ## Licence
 
 The code of LarpTools itself is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them GPL: see [THIRD_PARTY.md](THIRD_PARTY.md).
