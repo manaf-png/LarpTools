@@ -4,6 +4,10 @@
 Everything runs on your PC. No uploads, no account, no watermark on results, no telemetry. The network is used only
 for a download or an update you start yourself.
 
+![Home page](docs/home.png)
+
+![Watermark PDF with a live preview](docs/watermark.png)
+
 ## Build
 
 You need Windows 10 or 11 x64 and:
@@ -64,3 +68,8 @@ cargo run -p workbench -- --shots shots dark home Video light PDF
 4. Add an end-to-end test that opens the result. The helpers in `tests/common` also check that inputs stay unchanged.
 
 After changing dependencies, run `tools\licences.ps1` to rebuild `THIRD_PARTY.md`.
+
+## Licence
+
+Workbench's own code is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them
+GPL: see [THIRD_PARTY.md](THIRD_PARTY.md).
