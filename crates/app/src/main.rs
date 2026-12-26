@@ -134,6 +134,9 @@ fn wire(ui: &MainWindow) {
                 with(|s| {
                     s.focused = on;
                     s.ui.global::<Theme>().set_active(on);
+                    if on {
+                        s.apply_theme(); // Windows may have changed the blur meanwhile
+                    }
                 });
             }
             WindowEvent::ThemeChanged(_) => with(|s| s.apply_theme()),

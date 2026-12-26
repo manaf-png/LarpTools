@@ -201,6 +201,21 @@ fn passwords() {
             "{id}"
         );
     }
+    // Split parts stay protected, also when the file has limits but opens without a password.
+    let limited = d.0.join("limited.pdf");
+    let made = Command::new(Bins::locate().qpdf)
+        .arg(&src)
+        .args(["--encrypt", "--owner-password=o", "--bits=256", "--print=none", "--"])
+        .arg(&limited)
+        .status();
+    assert!(made.unwrap().success());
+    for (input, needs_password) in [(with_password(&locked, pw), true), (Input::files([limited]), false)] {
+        let dir = d.run("split-pdf", input, |_| {}).unwrap().files[0].clone();
+        let part = std::fs::read_dir(dir).unwrap().next().unwrap().unwrap().path();
+        assert_eq!(describe(&d.ctx(), &part, None).unwrap().locked, needs_password);
+        let encrypted = Command::new(Bins::locate().qpdf).arg("--is-encrypted").arg(&part).status().unwrap();
+        assert_eq!(encrypted.code(), Some(0), "a split part lost its protection");
+    }
     let info = describe(&d.ctx(), &locked, None).unwrap();
     assert!(info.locked && info.pages == 0);
     assert_eq!(describe(&d.ctx(), &locked, Some(pw)).unwrap().pages, 5);

@@ -5,6 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -99,6 +100,9 @@ impl Pending {
 
     /// Gives the finished file its real name. Never replaces an existing file.
     pub fn commit(mut self) -> Result<PathBuf> {
+        // A folder name is free for a moment between reserving and renaming, so one folder at a time.
+        static FOLDERS: Mutex<()> = Mutex::new(());
+        let _turn = self.folder.then(|| FOLDERS.lock().unwrap_or_else(PoisonError::into_inner));
         for path in candidates(&self.dir, &self.stem, &self.ext) {
             // Reserve the name first: a plain rename would overwrite on Windows.
             let reserved = if self.folder {
@@ -130,7 +134,7 @@ impl Pending {
 }
 
 /// Antivirus tools often hold a new file for a moment, so try a few times.
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn rename(from: &Path, to: &Path) -> io::Result<()> {
     for _ in 0..10 {
         match fs::rename(from, to) {
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {

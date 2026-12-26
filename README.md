@@ -4,6 +4,8 @@
 Everything runs on your PC. No uploads, no account, no watermark on results, no telemetry. The network is used only
 for a download or an update you start yourself.
 
+Settings has light and dark themes, four colours, a see-through window on Windows 11, and light snow.
+
 ![Home page](docs/home.png)
 
 ![Watermark PDF with a live preview](docs/watermark.png)
@@ -26,14 +28,15 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 `fetch-binaries.ps1` downloads pinned versions of ffmpeg, yt-dlp, deno, qpdf, ImageMagick and PDFium and checks their
-SHA-256. `build.ps1` runs format, lint and tests, then makes two files in `dist`:
+SHA-256. `build.ps1` runs format, lint and tests, then makes two programs and
+`SHA256SUMS.txt` in `dist`:
 
 - `LarpTools-<version>-setup.exe`, a normal Windows installer with a Start menu entry and an uninstaller. It installs
   for the current user and needs no admin rights.
 - `LarpTools-<version>-portable.exe`, the whole app in one file. The first start takes a little longer, because it
   unpacks its programs to `%LOCALAPPDATA%\LarpTools`.
 
- `-SkipChecks` leaves out the checks.
+`-SkipChecks` leaves out the checks.
 
 ## Run from source
 

@@ -16,7 +16,7 @@ use crate::choices;
 use crate::ctx::Ctx;
 use crate::error::{Error, Result};
 use crate::jobs::parts;
-use crate::output::Pending;
+use crate::output::{self, Pending};
 use crate::preview::{Picture, fit};
 use crate::process::{self, Finished};
 use crate::tool::{
@@ -366,8 +366,12 @@ impl Tool for Split {
         let width = pages.to_string().len();
         let n = ranges.len();
         let by = o.choice::<SplitBy>("by");
-        // qpdf cuts equal parts in one go, with the same names. It would replace a %d in the folder name.
-        if by != SplitBy::Ranges && !out.path().to_string_lossy().contains("%d") {
+        // Works (exit code 0) only for encrypted files, also those that open without a password.
+        let locked =
+            qpdf(ctx, src, &[args!["--is-encrypted", src], password_arg(input, src)].concat()).is_ok();
+        // qpdf cuts equal parts in one go, with the same names. That would drop the encryption, and it
+        // would replace a %d in the folder name.
+        if by != SplitBy::Ranges && !locked && !out.path().to_string_lossy().contains("%d") {
             let step = if by == SplitBy::Each { 1 } else { (o.number("count") as u32).max(1) };
             let mut args = args![src];
             args.extend(password_arg(input, src));
@@ -376,7 +380,7 @@ impl Tool for Split {
             if step > 1 && pages % step == 1 {
                 // qpdf calls a last page on its own "5-5".
                 let file = |part: String| out.path().join(format!("page-{part}.pdf"));
-                std::fs::rename(file(format!("{pages}-{pages}")), file(pages.to_string()))?;
+                output::rename(&file(format!("{pages}-{pages}")), &file(pages.to_string()))?;
             }
             return Ok(
                 Output::file(out.commit()?).note(format!("{n} {}", if n == 1 { "file" } else { "files" }))
@@ -1197,13 +1201,21 @@ impl Tool for ToImages {
         // PDFium draws one page at a time, but saving the pictures is most of the work.
         parts(ctx, pages.len(), (0.0, 1.0), |i| {
             let n = pages[i];
-            let pic = with_pdfium(ctx, |p| {
-                let doc = open(p, input, src)?;
+            let size_of_page = |doc: &PdfDocument| -> Result<(u32, u32)> {
                 let page = doc.pages().get((n - 1) as _).map_err(pdf_err)?;
                 let (w, h) = (page.width().value * dpi / 72.0, page.height().value * dpi / 72.0);
                 // Posters at 300 dpi would need gigabytes.
                 let k = (16_000.0 / w.max(h)).min(1.0);
-                render(&page, ((w * k).round() as u32).max(1), ((h * k).round() as u32).max(1))
+                Ok((((w * k).round() as u32).max(1), ((h * k).round() as u32).max(1)))
+            };
+            let (w, h) = with_pdfium(ctx, |p| size_of_page(&open(p, input, src)?))?;
+            // A poster takes about a gigabyte, so only one of those at a time, across all files.
+            static HUGE: Mutex<()> = Mutex::new(());
+            let _one = (u64::from(w) * u64::from(h) > 30_000_000)
+                .then(|| HUGE.lock().unwrap_or_else(PoisonError::into_inner));
+            let pic = with_pdfium(ctx, |p| {
+                let doc = open(p, input, src)?;
+                render(&doc.pages().get((n - 1) as _).map_err(pdf_err)?, w, h)
             })?;
             let rgb = image::RgbaImage::from_raw(pic.width, pic.height, pic.rgba)
                 .map(|i| DynamicImage::ImageRgba8(i).into_rgb8())

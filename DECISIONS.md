@@ -70,6 +70,13 @@ How the app works and why, where the code alone does not show it.
   The saved file uses the two-pass version.
 - Developer tools show results as you type and have no Start button. UUID has "Generate again".
 - `--shots` exists in debug builds only.
+- File dialogs run on their own thread. Inside winit's event handler the window cannot repaint, and on a
+  slow PC the app and the dialog froze together.
+- The see-through window is Windows' own acrylic backdrop (11 22H2 and later); older versions get a solid
+  window and no switch for it. High contrast always turns it off.
+- Snow is 36 plain rectangles moved 25 times a second, and only while the window is in front.
+- The exe does not declare the UTF-8 code page. Nothing needs it, and on a fresh Windows the file window sometimes
+  hung while listing PDFs with it (1 of 4 runs, 0 of 4 without). The link is likely, not proven.
 
 ## Installer
 
@@ -81,14 +88,9 @@ How the app works and why, where the code alone does not show it.
 ## Portable exe
 
 - `build.ps1` also makes one exe that needs no installation: the app with the bundled programs added to
-  its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\LarpTools\components-<version>`,
+  its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\LarpTools\components-<version>-<size>`,
   because Windows can only run programs that are files on disk. Later starts use that folder.
 - Settings and logs stay in `%LOCALAPPDATA%\LarpTools` for both versions.
-- File dialogs run on their own thread. Inside winit's event handler the window cannot repaint, and on a
-  slow PC the app and the dialog froze together.
-- The see-through window is Windows' own acrylic backdrop (11 22H2 and later); older versions get a solid
-  window and no switch for it. High contrast always turns it off.
-- Snow is 36 plain rectangles moved 25 times a second, and only while the window is in front.
 
 ## Speed
 
@@ -98,5 +100,3 @@ How the app works and why, where the code alone does not show it.
 - Split PDF cuts equal parts in one qpdf run. It was one run per page.
 - H.264 stays on the processor. The graphics card is about five times faster, but the same settings give
   a different size and quality, so that would have to be a choice for the user.
-- The exe does not declare the UTF-8 code page. Nothing needs it, and on a fresh Windows the file window sometimes
-  hung while listing PDFs with it (1 of 4 runs, 0 of 4 without). The link is likely, not proven.

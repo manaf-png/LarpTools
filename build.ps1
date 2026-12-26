@@ -68,6 +68,6 @@ try {
     }
     Invoke-Step 'Installer' { & $iscc /Qp "/DAppName=$name" "/DAppVersion=$version" "/DStage=$stage" installer\setup.iss }
 } finally { Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue }
-$sums = Get-Item "dist\$name-$version-*.exe" | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+$sums = Get-Item "dist\$name-$version-*.exe", 'dist\ffmpeg-*.tar.xz' | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'dist\SHA256SUMS.txt'), ($sums -join "`n") + "`n")
 Get-Item "dist\$name-$version-*.exe" | ForEach-Object { "{0}  {1:N0} MB" -f $_.FullName, ($_.Length / 1MB) }
