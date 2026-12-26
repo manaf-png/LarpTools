@@ -35,6 +35,12 @@ try {
     Copy-Item (Join-Path $meta.target_directory 'release\workbench.exe') (Join-Path $stage "$name.exe")
     Copy-Item bin-tools $stage -Recurse
     Get-ChildItem $stage -Recurse -Force -Filter .sha256 | Remove-Item -Force
+    # ImageMagick needs this Microsoft file, which a fresh Windows does not have.
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vs = & $vswhere -products * -latest -property installationPath
+    $vcomp = Get-Item "$vs\VC\Redist\MSVC\*\x64\*.OpenMP\vcomp140.dll" | Select-Object -Last 1
+    if (-not $vcomp) { throw 'vcomp140.dll was not found in the Visual Studio Build Tools.' }
+    Copy-Item $vcomp (Join-Path $stage 'bin-tools\imagemagick')
     Copy-Item THIRD_PARTY.md (Join-Path $stage 'bin-tools\THIRD_PARTY.txt')
     Invoke-Step 'Portable' {
         $zip = Join-Path $stage 'pack.zip'

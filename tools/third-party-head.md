@@ -13,6 +13,8 @@ releases, and run as separate programs.
 | PDFium (bblanchon build) | 8179 | Apache-2.0 and BSD-3-Clause | https://pdfium.googlesource.com/pdfium |
 | Slint | 1.19.1 | Slint Royalty-free License 2.0 | https://slint.dev |
 
+ImageMagick comes with `vcomp140.dll` from the Microsoft Visual C++ Redistributable, and qpdf with its runtime files.
+
 **FFmpeg is under the GPL** because this build includes x264 and x265. If you pass this app on to
 others, the GPL asks you to offer the FFmpeg source code with it. The links above point to it.
 
