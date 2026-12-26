@@ -108,7 +108,7 @@ impl JobQueue {
 fn workers(category: Category) -> usize {
     match category {
         Category::Video | Category::Download => 1,
-        // shortcut: six photos of 12 megapixels need about 2 GB, go by free memory if that is too much.
+        // shortcut: six photos of 12 megapixels need about 1.5 GB, go by free memory if that is too much.
         _ => std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(6),
     }
 }
