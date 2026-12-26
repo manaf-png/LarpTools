@@ -9,12 +9,13 @@ use std::time::Duration;
 
 use slint::winit_030::{WinitWindowAccessor, winit};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use winit::platform::windows::{BackdropType, WindowExtWindows};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use workbench_core::ctx::{Bins, Ctx};
 use workbench_core::jobs::JobQueue;
 use workbench_core::output::OutputDir;
 use workbench_core::portable::Pack;
-use workbench_core::settings::{Settings, Theme as ThemeChoice, Window};
+use workbench_core::settings::{Settings, Theme as ThemeChoice, Tint, Window};
 use workbench_core::tool::{Category, InputKind, Tool as CoreTool};
 use workbench_core::{APP_NAME, process, tools, win};
 
@@ -399,6 +400,10 @@ impl State {
         let prefs = self.ui.global::<Prefs>();
         let s = &self.settings;
         prefs.set_theme(s.theme as i32);
+        prefs.set_tint(s.tint as i32);
+        prefs.set_see_through(s.see_through);
+        prefs.set_can_see_through(win::has_backdrop());
+        prefs.set_snow(s.snow);
         let (mode, folder) = match &s.output {
             OutputDir::Dated => {
                 let base = win::downloads_dir().unwrap_or_default().join(APP_NAME);
@@ -421,6 +426,14 @@ impl State {
             2 => ThemeChoice::Dark,
             _ => ThemeChoice::System,
         };
+        self.settings.tint = match prefs.get_tint() {
+            1 => Tint::Midnight,
+            2 => Tint::Forest,
+            3 => Tint::Rose,
+            _ => Tint::Grey,
+        };
+        self.settings.see_through = prefs.get_see_through();
+        self.settings.snow = prefs.get_snow();
         match prefs.get_output_mode() {
             0 => self.settings.output = OutputDir::Dated,
             2 => self.settings.output = OutputDir::NextToOriginal,
@@ -437,10 +450,24 @@ impl State {
 
     pub fn apply_theme(&self) {
         let contrast = win::high_contrast();
-        self.ui.global::<Theme>().set_high_contrast(contrast);
+        let glass = self.settings.see_through && !contrast && win::has_backdrop();
+        let theme = self.ui.global::<Theme>();
+        theme.set_high_contrast(contrast);
+        theme.set_tint(self.settings.tint as i32);
+        theme.set_see_through(glass);
+        theme.set_snow(self.settings.snow);
         // Our high contrast colours are light on black, so the built-in controls must be dark too.
         let mode = if contrast { ThemeChoice::Dark } else { self.settings.theme };
         self.ui.set_theme_mode(mode as i32);
+        self.ui.window().with_winit_window(|w: &winit::window::Window| {
+            // The blur behind the window follows the window's own light or dark setting.
+            w.set_theme(match mode {
+                ThemeChoice::System => None,
+                ThemeChoice::Light => Some(winit::window::Theme::Light),
+                ThemeChoice::Dark => Some(winit::window::Theme::Dark),
+            });
+            w.set_system_backdrop(if glass { BackdropType::TransientWindow } else { BackdropType::None });
+        });
     }
 
     /// Asks each bundled program for its version, off the interface thread.

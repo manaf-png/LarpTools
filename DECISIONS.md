@@ -86,3 +86,6 @@ How the app works and why, where the code alone does not show it.
 - Settings and logs stay in `%LOCALAPPDATA%\LarpTools` for both versions.
 - File dialogs run on their own thread. Inside winit's event handler the window cannot repaint, and on a
   slow PC the app and the dialog froze together.
+- The see-through window is Windows' own acrylic backdrop (11 22H2 and later); older versions get a solid
+  window and no switch for it. High contrast always turns it off.
+- Snow is 36 plain rectangles moved 25 times a second, and only while the window is in front.

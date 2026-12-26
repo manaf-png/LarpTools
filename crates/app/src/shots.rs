@@ -69,6 +69,12 @@ pub fn maybe_start(ui: &MainWindow) {
             if let Some((Ok(w), Ok(h))) = wh.split_once('x').map(|(w, h)| (w.parse(), h.parse())) {
                 ui.window().set_size(slint::LogicalSize::new(w, h));
             }
+        } else if let Some(n) = step.strip_prefix("tint:") {
+            ui.global::<crate::Theme>().set_tint(n.parse().unwrap_or(0));
+        } else if step == "snow" {
+            ui.global::<crate::Theme>().set_snow(true);
+        } else if step == "solid" {
+            ui.global::<crate::Theme>().set_see_through(false);
         } else if step == "contrast" {
             ui.global::<crate::Theme>().set_high_contrast(true);
         } else if let Some(n) = step.strip_prefix("tab:") {

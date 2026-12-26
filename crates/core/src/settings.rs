@@ -18,6 +18,16 @@ pub enum Theme {
     Dark,
 }
 
+/// Colour of the surfaces, in light and dark.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tint {
+    #[default]
+    Grey,
+    Midnight,
+    Forest,
+    Rose,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Window {
     pub x: i32,
@@ -30,6 +40,9 @@ pub struct Window {
 #[serde(default)]
 pub struct Settings {
     pub theme: Theme,
+    pub tint: Tint,
+    pub see_through: bool,
+    pub snow: bool,
     pub output: OutputDir,
     pub open_folder_when_done: bool,
     pub notifications: bool,
@@ -43,6 +56,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::System,
+            tint: Tint::Grey,
+            see_through: true,
+            snow: false,
             output: OutputDir::Dated,
             open_folder_when_done: false,
             notifications: true,

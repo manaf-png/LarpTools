@@ -4,6 +4,7 @@ import { App, Tool, Prefs, Nav } from "state.slint";
 import { HomePage } from "home.slint";
 import { FileToolPage, TextToolPage } from "tool_page.slint";
 import { SettingsPage } from "settings.slint";
+import { Snow } from "snow.slint";
 
 export { App, Tool, Prefs, Theme }
 
@@ -47,7 +48,8 @@ export component MainWindow inherits Window {
     preferred-height: 800px;
     min-width: 900px;
     min-height: 600px;
-    background: Theme.content;
+    // The renderer does not blend a half transparent window background, so the tint is a layer.
+    background: Theme.glass ? transparent : Theme.content;
     default-font-family: "Segoe UI Variable Text";
     default-font-size: 14px;
 
@@ -58,6 +60,7 @@ export component MainWindow inherits Window {
     }
     public function focus-search() { search-box.focus(); search-box.select-all(); }
 
+    if Theme.glass: Rectangle { background: Theme.window; }
     FocusScope {
         capture-key-pressed(e) => {
             if (App.ask-title != "") { return reject; }
@@ -127,6 +130,7 @@ export component MainWindow inherits Window {
             }
         }
     }
+    if Theme.snow: Snow { }
     if App.drop-hint != "": Rectangle {
         background: Theme.content.with-alpha(0.85);
         border-width: 3px;

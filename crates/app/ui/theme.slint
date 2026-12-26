@@ -49,11 +49,22 @@ export global Theme {
 
     // The palette already resolves "follow Windows", so ask it instead of the scheme.
     out property <bool> dark: root.high-contrast || Palette.foreground == #ffffff;
-    out property <color> sidebar: high-contrast ? #000000 : dark ? #202020 : #f3f3f3;
-    out property <color> content: high-contrast ? #000000 : dark ? #272727 : #fafafa;
-    out property <color> card: high-contrast ? #000000 : dark ? #323232 : #ffffff;
-    out property <color> card-hover: high-contrast ? #1a1a1a : dark ? #3c3c3c : #e8e8e8;
-    out property <color> border: high-contrast ? #ffffff : dark ? #434343 : #dcdcdc;
+    in property <int> tint;                // grey, midnight, forest, rose
+    in property <bool> see-through;
+    in property <bool> snow;
+    in property <bool> active: true;       // the window is in front
+
+    out property <bool> glass: see-through && !high-contrast;
+    property <color> side: high-contrast ? #000000 : (dark ? [#202020, #141a2b, #152019, #271a21] : [#f3f3f3, #e9eff9, #e9f3ec, #f8ebf0])[tint];
+    property <color> raised: high-contrast ? #000000 : dark ? [#323232, #243049, #27382d, #3e2c36][tint] : #ffffff;
+    // Solid, for anything that must hide what is under it.
+    out property <color> content: high-contrast ? #000000 : (dark ? [#272727, #1a2236, #1c2a21, #30212a] : [#fafafa, #f5f8fd, #f5faf6, #fdf6f8])[tint];
+    // These let the blurred desktop through. Dark enough, or light enough, that text stays readable.
+    out property <color> window: content.with-alpha(dark ? 0.5 : 0.55);
+    out property <color> sidebar: glass ? side.with-alpha(0.35) : side;
+    out property <color> card: glass ? raised.with-alpha(0.6) : raised;
+    out property <color> card-hover: high-contrast ? #1a1a1a : (dark ? [#3c3c3c, #2e3c5a, #314538, #4b3742] : [#e8e8e8, #dbe6f6, #dbebe0, #f1dce4])[tint];
+    out property <color> border: high-contrast ? #ffffff : (dark ? [#434343, #3a4a6b, #3e5546, #5b4450] : [#dcdcdc, #c9d6ea, #c9dccf, #e4cbd4])[tint];
     out property <color> title: dark ? #ffffff : #1a1a1a;
     out property <color> text: high-contrast ? #ffffff : dark ? #cfcfcf : #505050;
     out property <brush> accent: high-contrast ? #ffff00 : Palette.accent-background;

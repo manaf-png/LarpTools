@@ -8,6 +8,7 @@ use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::Child;
 
+use windows::Foundation::Metadata::ApiInformation;
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::BitmapDecoder;
 use windows::Media::Ocr::OcrEngine;
@@ -248,6 +249,12 @@ pub fn notify(app_id: &str, title: &str, body: &str) -> Result<()> {
     }
     let toast = ToastNotification::CreateToastNotification(&doc)?;
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)
+}
+
+/// Windows 11 22H2 and later can blur the desktop behind a window.
+pub fn has_backdrop() -> bool {
+    let contract = HSTRING::from("Windows.Foundation.UniversalApiContract");
+    ApiInformation::IsApiContractPresentByMajor(&contract, 15).unwrap_or(false)
 }
 
 pub fn high_contrast() -> bool {

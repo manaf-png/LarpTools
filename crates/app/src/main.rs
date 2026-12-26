@@ -126,11 +126,15 @@ fn wire(ui: &MainWindow) {
         if !shown {
             shown = true;
             window.with_winit_window(keep_on_screen);
+            with(|s| s.apply_theme()); // the blur needs the real window
         }
         match event {
             WindowEvent::Focused(on) => {
                 let on = *on;
-                with(|s| s.focused = on);
+                with(|s| {
+                    s.focused = on;
+                    s.ui.global::<Theme>().set_active(on);
+                });
             }
             WindowEvent::ThemeChanged(_) => with(|s| s.apply_theme()),
             WindowEvent::HoveredFile(path) => with(|s| s.hover(path)),

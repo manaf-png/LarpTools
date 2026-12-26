@@ -1,0 +1,23 @@
+import { Theme } from "theme.slint";
+
+// A little snow over the whole window. Plain rectangles, so it takes no clicks and no images.
+export component Snow inherits Rectangle {
+    property <float> t;                    // seconds
+    clip: true;
+    Timer {
+        interval: 40ms;
+        running: Theme.active;
+        triggered => { root.t += 0.04; }
+    }
+    for i in 36: Rectangle {
+        // Primes spread the flakes without a random source.
+        property <float> a: mod(i * 73, 101) / 101;
+        property <float> b: mod(i * 47, 89) / 89;
+        width: 2px + 2.5px * b;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: (Theme.dark ? #ffffff : #7f9cc4).with-alpha(0.25 + 0.4 * a);
+        x: a * root.width + 14px * sin((root.t * (20 + 25 * b) + i * 40) * 1deg);
+        y: mod(b * root.height / 1px + root.t * (14 + 22 * a), root.height / 1px + 10) * 1px - 5px;
+    }
+}

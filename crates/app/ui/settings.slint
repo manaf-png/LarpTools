@@ -34,11 +34,28 @@ export component SettingsPage inherits Rectangle {
             alignment: start;
             Text { text: "Settings"; color: Theme.title; font-size: 30px; font-weight: 600; }
             Group {
-                title: "General";
+                title: "Look";
                 Row {
                     label: "Theme";
                     ComboBox { width: 260px; model: ["Follow Windows", "Light", "Dark"]; current-index: Prefs.theme; accessible-label: "Theme"; selected => { Prefs.theme = self.current-index; Prefs.changed-any(); } }
                 }
+                Row {
+                    label: "Colour";
+                    ComboBox { width: 260px; model: ["Grey", "Midnight", "Forest", "Rose"]; current-index: Prefs.tint; accessible-label: "Colour"; selected => { Prefs.tint = self.current-index; Prefs.changed-any(); } }
+                }
+                if Prefs.can-see-through: Row {
+                    label: "See-through window";
+                    help: "Shows your desktop softly blurred, like the taskbar. Windows makes it solid while another window is in front.";
+                    Switch { checked: Prefs.see-through; accessible-label: "See-through window"; toggled => { Prefs.see-through = self.checked; Prefs.changed-any(); } }
+                }
+                Row {
+                    label: "Light snow";
+                    help: "Pauses while another window is in front.";
+                    Switch { checked: Prefs.snow; accessible-label: "Light snow"; toggled => { Prefs.snow = self.checked; Prefs.changed-any(); } }
+                }
+            }
+            Group {
+                title: "General";
                 Row {
                     label: "Save results in";
                     help: Prefs.output-folder;
