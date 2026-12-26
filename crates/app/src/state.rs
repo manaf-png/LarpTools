@@ -37,7 +37,7 @@ pub fn with(f: impl FnOnce(&mut State)) {
                 f(s);
             }
         }
-        // Only possible while a Windows dialog or drag runs its own event loop.
+        // Only possible while a drag runs its own event loop.
         Err(_) => tracing::warn!("an event arrived while the state was busy"),
     });
 }
@@ -69,6 +69,7 @@ pub struct State {
     dropped: Vec<PathBuf>,
     ask: Option<Ask>,
     close_anyway: bool,
+    dialog_open: bool,
 }
 
 impl State {
@@ -90,6 +91,7 @@ impl State {
             dropped: Vec::new(),
             ask: None,
             close_anyway: false,
+            dialog_open: false,
         }
     }
 
@@ -512,20 +514,40 @@ fn component_versions(bins: &Bins) -> Vec<(&'static str, String, bool)> {
     rows
 }
 
-/// A dialog runs its own event loop, so the state must not be borrowed meanwhile.
-pub fn dialog() -> rfd::FileDialog {
-    let mut d = rfd::FileDialog::new();
-    with(|s| d = rfd::FileDialog::new().set_parent(&s.ui.window().window_handle()));
-    d
+/// Shows a file dialog on its own thread, then hands the answer to the state.
+/// On the interface thread it would run inside winit's event handler, where the window can no longer
+/// paint: both freeze as soon as the window needs a redraw.
+pub fn dialog<T: Send + 'static>(
+    ask: impl FnOnce(rfd::FileDialog) -> Option<T> + Send + 'static,
+    done: impl FnOnce(&mut State, T) + Send + 'static,
+) {
+    with(|s| {
+        // The window is only blocked once the dialog is up, so a quick second click could open two.
+        if std::mem::replace(&mut s.dialog_open, true) {
+            return;
+        }
+        let d = rfd::FileDialog::new().set_parent(&s.ui.window().window_handle());
+        std::thread::spawn(move || {
+            let answer = ask(d);
+            post(move |s| {
+                s.dialog_open = false;
+                if let Some(answer) = answer {
+                    done(s, answer);
+                }
+            });
+        });
+    });
 }
 
 pub fn pick_output_folder() {
-    let picked = dialog().set_title("Save results in").pick_folder();
-    with(|s| {
-        if let Some(dir) = picked {
+    // Puts the old choice back if the dialog is cancelled.
+    with(|s| s.show_prefs());
+    dialog(
+        |d| d.set_title("Save results in").pick_folder(),
+        |s, dir| {
             s.settings.output = OutputDir::Fixed(dir);
-        }
-        s.show_prefs();
-        s.write_settings();
-    });
+            s.show_prefs();
+            s.write_settings();
+        },
+    );
 }

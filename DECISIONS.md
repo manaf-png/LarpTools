@@ -84,3 +84,5 @@ How the app works and why, where the code alone does not show it.
   its end as a zip. The first start unpacks them to `%LOCALAPPDATA%\LarpTools\components-<version>`,
   because Windows can only run programs that are files on disk. Later starts use that folder.
 - Settings and logs stay in `%LOCALAPPDATA%\LarpTools` for both versions.
+- File dialogs run on their own thread. Inside winit's event handler the window cannot repaint, and on a
+  slow PC the app and the dialog froze together.

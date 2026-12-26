@@ -1285,21 +1285,16 @@ fn result_path(i: i32) -> Option<PathBuf> {
 }
 
 fn pick_files() {
-    let mut d = dialog();
-    let mut many = false;
-    with(|s| {
-        if let Some(t) = s.cur() {
-            let info = t.tool.info();
-            many = info.input != InputKind::One;
-            if !info.extensions.is_empty() {
-                d = d.clone().add_filter("Supported files", info.extensions);
-            }
+    let mut info = None;
+    with(|s| info = s.cur().map(|t| t.tool.info()));
+    let Some(info) = info else { return };
+    let ask = |mut d: rfd::FileDialog| {
+        if !info.extensions.is_empty() {
+            d = d.add_filter("Supported files", info.extensions);
         }
-    });
-    let files = if many { d.pick_files() } else { d.pick_file().map(|f| vec![f]) };
-    if let Some(files) = files {
-        with(|s| s.add_files(files));
-    }
+        if info.input == InputKind::One { d.pick_file().map(|f| vec![f]) } else { d.pick_files() }
+    };
+    dialog(ask, State::add_files);
 }
 
 /// `which` picks among the kinds of data on offer, such as PNG or SVG.
@@ -1315,19 +1310,19 @@ fn save_output(which: i32) {
         }
     });
     let Some((id, ext, bytes)) = data else { return };
-    let picked = dialog().add_filter(ext, &[ext]).set_file_name(format!("{id}.{ext}")).save_file();
-    if let Some(path) = picked {
-        let saved = std::fs::write(&path, bytes);
-        with(|s| {
-            if let Some(t) = s.cur() {
-                match saved {
-                    Ok(()) => t.note = format!("Saved {}", path.display()),
-                    Err(e) => (t.status, t.status_bad) = (Error::from(e).to_string(), true),
-                }
+    let ask = move |d: rfd::FileDialog| {
+        let path = d.add_filter(ext, &[ext]).set_file_name(format!("{id}.{ext}")).save_file()?;
+        Some((std::fs::write(&path, bytes), path))
+    };
+    dialog(ask, |s, (saved, path)| {
+        if let Some(t) = s.cur() {
+            match saved {
+                Ok(()) => t.note = format!("Saved {}", path.display()),
+                Err(e) => (t.status, t.status_bad) = (Error::from(e).to_string(), true),
             }
-            s.refresh();
-        });
-    }
+        }
+        s.refresh();
+    });
 }
 
 fn drag_result(i: i32) {
@@ -1356,11 +1351,7 @@ pub fn wire(ui: &MainWindow) {
     let g = ui.global::<Tool>();
     g.on_time_text(|t| format_time(f64::from(t)).into());
     g.on_pick_files(pick_files);
-    g.on_pick_folder(|| {
-        if let Some(dir) = dialog().pick_folder() {
-            with(|s| s.add_files(vec![dir]));
-        }
-    });
+    g.on_pick_folder(|| dialog(|d| d.pick_folder(), |s, dir| s.add_files(vec![dir])));
     g.on_remove_file(|i| {
         with(|s| {
             s.edit_files(|f| {
