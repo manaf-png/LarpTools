@@ -49,14 +49,21 @@ pub fn parse_links(text: &str) -> std::result::Result<Vec<String>, String> {
     if list.is_empty() { Err("Paste a link first.".into()) } else { Ok(list) }
 }
 
-fn ytdlp(ctx: &Ctx) -> Command {
+/// `temp` must live as long as the command runs.
+fn ytdlp(ctx: &Ctx, temp: &Path) -> Result<Command> {
+    let plugin = temp.join("plugins/workbench/yt_dlp_plugins/postprocessor");
+    std::fs::create_dir_all(&plugin)?;
+    std::fs::write(plugin.join("formats.py"), include_str!("ytdlp_formats.py"))?;
     let mut c = Command::new(&ctx.bins.ytdlp);
+    // yt-dlp unpacks itself to TEMP and leaves 30 MB there when it is stopped.
+    c.env("TEMP", temp).env("TMP", temp);
     // The user's own yt-dlp settings and plugins must not change what happens here.
     c.args(["--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-update", "--encoding", "utf-8"]);
+    c.arg("--plugin-dirs").arg(temp.join("plugins"));
     let mut deno = std::ffi::OsString::from("deno:");
     deno.push(&ctx.bins.deno);
     c.arg("--js-runtimes").arg(deno).arg("--ffmpeg-location").arg(&ctx.bins.ffmpeg);
-    c
+    Ok(c)
 }
 
 fn explain(log: &str) -> Error {
@@ -84,7 +91,7 @@ fn explain(log: &str) -> Error {
 
 pub fn look_up(ctx: &Ctx, link: &str) -> Result<Found> {
     let dir = tempdir()?;
-    let mut c = ytdlp(ctx);
+    let mut c = ytdlp(ctx, &dir.0)?;
     c.args(["--dump-single-json", "--flat-playlist", "--no-playlist", "--no-warnings"]);
     c.args(["--no-simulate", "--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg"]);
     c.arg("-P").arg(&dir.0).args(["-o", "thumb.%(ext)s", "--", link]);
@@ -149,7 +156,8 @@ impl Tool for Download {
         ctx.need_space(&dir.join("x"), 200 << 20)?;
         let work = Pending::folder(dir.clone(), "Playlist")?;
 
-        let mut c = ytdlp(ctx);
+        let temp = tempdir()?;
+        let mut c = ytdlp(ctx, &temp.0)?;
         c.args([
             "--quiet",
             "--progress",

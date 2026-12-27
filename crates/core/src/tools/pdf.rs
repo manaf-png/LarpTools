@@ -423,9 +423,10 @@ fn times(m: Matrix, n: Matrix) -> Matrix {
 }
 
 /// Biggest size in inches each image is shown at, from the page contents.
-fn shown_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
+fn shown_sizes(ctx: &Ctx, doc: &Document) -> Result<HashMap<ObjectId, (f64, f64)>> {
     let mut sizes = HashMap::new();
     for page in doc.page_iter() {
+        ctx.check()?;
         let mut names: HashMap<Vec<u8>, ObjectId> = HashMap::new();
         let Ok((own, inherited)) = doc.get_page_resources(page) else { continue };
         let shared = inherited.iter().filter_map(|id| doc.get_dictionary(*id).ok());
@@ -440,7 +441,9 @@ fn shown_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
                 }
             }
         }
-        let Ok(content) = Content::decode(&doc.get_page_content(page)) else { continue };
+        // Read contents take about 30 times the space, and a tiny file can hold gigabytes of them.
+        let Ok(content) = doc.get_page_content_with_limit(page, 16 << 20) else { continue };
+        let Ok(content) = Content::decode(&content) else { continue };
         let mut now: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
         let mut stack = Vec::new();
         for op in content.operations {
@@ -466,7 +469,7 @@ fn shown_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
             }
         }
     }
-    sizes
+    Ok(sizes)
 }
 
 /// 1 for grey, 3 for RGB, `None` for kinds that are left alone.
@@ -508,7 +511,13 @@ fn shrink(doc: &Document, s: &Stream, shown: Option<(f64, f64)>, dpi: f64, quali
     let img = match filter {
         b"DCTDecode" => image::load_from_memory_with_format(&s.content, image::ImageFormat::Jpeg).ok()?,
         b"FlateDecode" => {
-            let raw = s.decompressed_content().ok()?;
+            // No more than the picture needs: a tiny stream can unpack to gigabytes.
+            let need = usize::try_from(u64::from(w) * u64::from(h) * u64::from(n)).ok()?;
+            if need > 256 << 20 {
+                return None;
+            }
+            let mut raw = s.decompressed_content_with_limit(need + 4096).ok()?;
+            raw.truncate(need);
             match n {
                 3 => DynamicImage::ImageRgb8(image::RgbImage::from_raw(w, h, raw)?),
                 _ => DynamicImage::ImageLuma8(image::GrayImage::from_raw(w, h, raw)?),
@@ -581,7 +590,7 @@ impl Tool for Compress {
         let mut doc = Document::load_mem(&plain).map_err(lopdf_err)?;
         let was_protected = password(input, src).is_some();
         ctx.progress(0.1, "");
-        let shown = shown_sizes(&doc);
+        let shown = shown_sizes(ctx, &doc)?;
         let ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
         let smaller = Mutex::new(Vec::new());
         parts(ctx, ids.len(), (0.1, 0.9), |i| {
@@ -947,7 +956,13 @@ impl Watermark {
             let wide = text_width(doc, font, text, size)?;
             let (sin, cos) = angle.to_radians().sin_cos();
             let step = ((wide * cos + size).max(size * 3.0) + size, wide * sin + size * 3.0);
-            let (nx, ny) = ((w / step.0).ceil() as i32 + 1, (h / step.1).ceil() as i32 + 1);
+            let (nx, ny) = ((w / step.0).ceil(), (h / step.1).ceil());
+            if nx * ny > 100_000.0 {
+                return Err(Error::msg(
+                    "This page is too large to fill with text. Use a bigger text size or write it once.",
+                ));
+            }
+            let (nx, ny) = (nx as i32 + 1, ny as i32 + 1);
             let spot = |n: i32, count: i32, step: f32, whole: f32| {
                 whole / 2.0 + (n as f32 - (count - 1) as f32 / 2.0) * step
             };
