@@ -29,11 +29,12 @@ component NavRow inherits Rectangle {
     touch := TouchArea { clicked => { root.clicked(); } }
     if root.active: Rectangle { x: 0; width: 3px; height: 18px; border-radius: 1.5px; background: Theme.accent; }
     HorizontalLayout {
-        padding-left: 14px;
+        padding-left: 10px;
         spacing: 12px;
         Icon { text: root.icon; width: 20px; }
-        Label { text: root.label; horizontal-stretch: 1; overflow: elide; }
+        Label { text: root.label; horizontal-stretch: 1; overflow: elide; visible: !Prefs.sidebar-folded; }
     }
+    if Prefs.sidebar-folded: Tooltip { text: @markdown("\{root.label}"); }
     FocusRing { shown: fs.has-focus; }
 }
 
@@ -58,10 +59,19 @@ export component MainWindow inherits Window {
     public function apply-theme() {
         Palette.color-scheme = theme-mode == 1 ? ColorScheme.light : theme-mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
     }
-    public function focus-search() { search-box.focus(); search-box.select-all(); }
+    public function focus-search() {
+        if (root.folded) { root.toggle-sidebar(); }
+        search-box.focus();
+        search-box.select-all();
+    }
+    property <bool> folded: Prefs.sidebar-folded;
+    property <length> sidebar-width: folded ? 52px : 250px;
+    function toggle-sidebar() { Prefs.sidebar-folded = !Prefs.sidebar-folded; Prefs.changed-any(); }
+    // The search box may have had the focus, and without any focus Ctrl+K would not arrive.
+    changed folded => { if (root.folded && !toggle.has-focus && App.busy-text == "") { keys.focus(); } }
 
     if Theme.glass: Rectangle { background: Theme.window; }
-    FocusScope {
+    keys := FocusScope {
         capture-key-pressed(e) => {
             if (App.ask-title != "") { return reject; }
             if (e.modifiers.control && (e.text == "k" || e.text == "f")) { root.focus-search(); return accept; }
@@ -69,23 +79,40 @@ export component MainWindow inherits Window {
             reject
         }
         HorizontalLayout {
+            x: 0;
+            // Only the edge moves: both sides get their final width at once, so nothing is laid out per frame.
             Rectangle {
-                width: 250px;
+                width: root.sidebar-width;
+                animate width { duration: 150ms; easing: ease-out; }
+                clip: true;
                 background: Theme.sidebar;
                 VerticalLayout {
-                    padding: 12px;
+                    x: 0;
+                    width: root.sidebar-width;
+                    padding: 6px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
                     spacing: 4px;
                     HorizontalLayout {
                         height: 40px;
                         spacing: 10px;
-                        padding-left: 6px;
-                        VerticalLayout { alignment: center; Image { source: @image-url("icon-small.png"); width: 28px; height: 28px; image-rendering: smooth; accessible-role: none; } }
-                        Label { text: App.app-name; font-size: 16px; font-weight: 600; }
+                        toggle := IconButton {
+                            icon: "\u{E700}";
+                            label: root.folded ? "Expand sidebar" : "Collapse sidebar";
+                            width: 40px;
+                            height: 40px;
+                            clicked => { root.toggle-sidebar(); }
+                            Tooltip { text: @markdown("\{toggle.label}"); }
+                        }
+                        if !root.folded: VerticalLayout { alignment: center; Image { source: @image-url("icon-small.png"); width: 28px; height: 28px; image-rendering: smooth; accessible-role: none; } }
+                        if !root.folded: Label { text: App.app-name; font-size: 16px; font-weight: 600; }
                     }
                     FocusScope {
                         height: 34px;
+                        focus-on-tab-navigation: false;
                         // Runs before the text box sees the key.
                         capture-key-pressed(e) => {
+                            if (root.folded) { return reject; }
                             if (e.text == Key.DownArrow) { App.move-selection(1); return accept; }
                             if (e.text == Key.UpArrow) { App.move-selection(-1); return accept; }
                             if (e.text == Key.Return) { App.open-selected(); return accept; }
@@ -94,15 +121,27 @@ export component MainWindow inherits Window {
                         }
                         search-box := LineEdit {
                             width: 100%;
+                            visible: !root.folded;
                             placeholder-text: "Search tools (Ctrl+K)";
                             accessible-label: "Search tools";
                             text <=> App.query;
                             edited(t) => { App.search(t); }
                         }
+                        if root.folded: IconButton {
+                            icon: "\u{E721}";
+                            label: "Search tools";
+                            width: 40px;
+                            height: 34px;
+                            clicked => { root.focus-search(); }
+                            Tooltip { text: @markdown("Search tools (Ctrl+K)"); }
+                        }
                     }
                     Rectangle { height: 4px; }
                     NavRow { icon: "\u{E80F}"; label: "Home"; active: root.category == "home"; clicked => { App.go("home"); } }
-                    Dim { text: "Categories"; font-size: 12px; height: 30px; vertical-alignment: center; }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        Dim { text: "Categories"; font-size: 12px; height: 30px; vertical-alignment: center; visible: !root.folded; }
+                    }
                     for c in App.categories: NavRow { icon: c.icon; label: c.name; active: root.category == c.id; clicked => { App.go(c.id); } }
                     Rectangle { vertical-stretch: 1; }
                     if App.jobs-text != "": Rectangle {
@@ -114,15 +153,16 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             padding: 6px;
                             spacing: 6px;
-                            Dim { text: App.jobs-text; font-size: 12px; wrap: no-wrap; overflow: elide; }
+                            Dim { text: App.jobs-text; font-size: 12px; wrap: no-wrap; overflow: elide; visible: !root.folded; }
                             ProgressIndicator { progress: App.jobs-progress; }
                         }
+                        if root.folded: Tooltip { text: @markdown("\{App.jobs-text}"); }
                     }
                     NavRow { icon: "\u{E713}"; label: "Settings"; active: root.category == "settings"; clicked => { App.go("settings"); } }
                 }
             }
             Rectangle {
-                horizontal-stretch: 1;
+                width: root.width - root.sidebar-width;
                 if App.page == "home": HomePage { title: root.page-title; show-section-titles: App.sections.length > 1; }
                 if App.page == "tool" && Tool.takes-text: TextToolPage { }
                 if App.page == "tool" && !Tool.takes-text: FileToolPage { }

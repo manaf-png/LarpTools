@@ -43,6 +43,7 @@ pub struct Settings {
     pub tint: Tint,
     pub see_through: bool,
     pub snow: bool,
+    pub sidebar_folded: bool,
     pub output: OutputDir,
     pub open_folder_when_done: bool,
     pub notifications: bool,
@@ -59,6 +60,7 @@ impl Default for Settings {
             tint: Tint::Grey,
             see_through: true,
             snow: false,
+            sidebar_folded: false,
             output: OutputDir::Dated,
             open_folder_when_done: false,
             notifications: true,
@@ -109,7 +111,12 @@ mod tests {
         let path = dir.join("settings.json");
         assert_eq!(Settings::load(&path), Settings::default());
         let defs = [crate::tool::OptionDef::number("n", "N", (0.0, 9.0, 0.5), 2.5, "")];
-        let mut s = Settings { jobs: 3, output: OutputDir::Fixed("C:/x".into()), ..Settings::default() };
+        let mut s = Settings {
+            jobs: 3,
+            sidebar_folded: true,
+            output: OutputDir::Fixed("C:/x".into()),
+            ..Settings::default()
+        };
         s.options.insert("t".into(), Options::load(&defs, None));
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
@@ -117,6 +124,7 @@ mod tests {
         assert_eq!(Settings::load(&path), Settings::default());
         fs::write(&path, "{\"jobs\": 99}").unwrap();
         assert_eq!(Settings::load(&path).jobs, 4);
+        assert!(!Settings::load(&path).sidebar_folded, "a file from before the setting existed");
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -404,6 +404,7 @@ impl State {
         prefs.set_see_through(s.see_through);
         prefs.set_can_see_through(win::has_backdrop());
         prefs.set_snow(s.snow);
+        prefs.set_sidebar_folded(s.sidebar_folded);
         let (mode, folder) = match &s.output {
             OutputDir::Dated => {
                 let base = win::downloads_dir().unwrap_or_default().join(APP_NAME);
@@ -434,6 +435,7 @@ impl State {
         };
         self.settings.see_through = prefs.get_see_through();
         self.settings.snow = prefs.get_snow();
+        self.settings.sidebar_folded = prefs.get_sidebar_folded();
         match prefs.get_output_mode() {
             0 => self.settings.output = OutputDir::Dated,
             2 => self.settings.output = OutputDir::NextToOriginal,

@@ -74,6 +74,8 @@ pub fn maybe_start(ui: &MainWindow) {
             ui.global::<crate::Theme>().set_tint(n.parse().unwrap_or(0));
         } else if step == "snow" {
             ui.global::<crate::Theme>().set_snow(true);
+        } else if step == "folded" {
+            ui.global::<crate::Prefs>().set_sidebar_folded(true);
         } else if step == "solid" {
             ui.global::<crate::Theme>().set_see_through(false);
         } else if step == "contrast" {
