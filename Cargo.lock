@@ -6527,7 +6527,7 @@ dependencies = [
 
 [[package]]
 name = "workbench"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -6545,7 +6545,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "image",
