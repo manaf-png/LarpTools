@@ -26,7 +26,7 @@ use windows::Win32::System::JobObjects::{
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize};
 use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
-use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemDirectoryW};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     BHID_DataObject, FOLDERID_Downloads, ILCreateFromPathW, ITaskbarList3, KF_FLAG_DEFAULT,
@@ -34,13 +34,27 @@ use windows::Win32::UI::Shell::{
     SetCurrentProcessExplicitAppUserModelID, ShellExecuteW, TBPF_NOPROGRESS, TBPF_NORMAL, TaskbarList,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{BOOL, HSTRING, PCWSTR};
 
 pub use windows::core::Error as WinError;
 type Result<T> = std::result::Result<T, WinError>;
 
 fn wide(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain(Some(0)).collect()
+}
+
+/// Call it first. Libraries loaded by name come from System32 only, not from the folder of the exe or
+/// the current folder. Bundled programs also look in the current folder, so that becomes System32 too.
+pub fn lock_search_paths() -> Result<()> {
+    windows::core::link!("kernel32.dll" "system" fn SetDefaultDllDirectories(flags: u32) -> BOOL);
+    const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
+    // SAFETY: takes one flag and no pointers.
+    unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32).ok()? };
+    let mut dir = [0; 260];
+    // SAFETY: the buffer is passed with its length.
+    let len = unsafe { GetSystemDirectoryW(Some(&mut dir)) } as usize;
+    std::env::set_current_dir(OsString::from_wide(&dir[..len.min(dir.len())]))?;
+    Ok(())
 }
 
 /// A job object that kills every process in it when dropped, crash included.

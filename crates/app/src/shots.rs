@@ -1,4 +1,5 @@
 //! Debug builds only: `workbench --shots <folder>` saves a picture of every page and exits.
+//! Give full paths: the app leaves the folder it was started from.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

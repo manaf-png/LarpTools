@@ -24,8 +24,12 @@ mod ui {
 pub use ui::*;
 
 fn main() -> anyhow::Result<()> {
+    let locked = win::lock_search_paths();
     let dir = data_dir();
     start_log(&dir.join("logs"));
+    if let Err(e) = locked {
+        tracing::warn!(%e, "the library search could not be limited to Windows");
+    }
     let app_id = format!("{APP_NAME}.App");
     if let Err(e) = win::register_app_id(&app_id, APP_NAME) {
         tracing::warn!(%e, "notifications may not work");
@@ -107,8 +111,10 @@ fn wire(ui: &MainWindow) {
     });
     prefs.on_open_licences(|| {
         with(|s| {
-            let shipped = s.bins.pdfium.ancestors().nth(2).map(|d| d.join("THIRD_PARTY.txt"));
-            let file = shipped.filter(|f| f.exists()).unwrap_or_else(|| "THIRD_PARTY.md".into());
+            let Some(tools) = s.bins.pdfium.ancestors().nth(2) else { return };
+            let shipped = tools.join("THIRD_PARTY.txt");
+            // In the source tree it is next to bin-tools.
+            let file = if shipped.exists() { shipped } else { tools.with_file_name("THIRD_PARTY.md") };
             win::open(file.as_os_str());
         });
     });

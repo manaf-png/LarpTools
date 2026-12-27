@@ -25,6 +25,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         .and_then(|(_, rest)| rest.split_once('"'))
         .ok_or("APP_NAME not found")?
         .0;
+    // Windows loads the libraries the exe names from System32 only, never from the folder of the exe.
+    println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     winresource::WindowsResource::new()
         .set_icon("ui/icon.ico")
         .set("ProductName", name)

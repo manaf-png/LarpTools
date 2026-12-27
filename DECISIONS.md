@@ -20,6 +20,9 @@ How the app works and why, where the code alone does not show it.
   Assets on Windows 10). No icon files are copied.
 - The clipboard uses `arboard`: Slint has no public clipboard API and the QR tool copies pictures.
 - PDFium is pinned to build 8179, the newest one `pdfium-render` 0.9.8 has bindings for.
+- The app loads Windows libraries from System32 only (`/DEPENDENTLOADFLAG` and `SetDefaultDllDirectories`), because
+  the portable exe often runs from Downloads, where any website can put a DLL. Its current folder is System32 as well,
+  because the bundled programs search that too. So every path in the app must be a full path.
 - Dependencies are built with `opt-level = 2` in debug builds, otherwise hashing and images crawl.
 - Times and page ranges are not remembered between files, because they belong to one file.
 
