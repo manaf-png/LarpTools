@@ -10,7 +10,7 @@ releases, and run as separate programs.
 | Deno | 2.9.10 | MIT | https://github.com/denoland/deno |
 | qpdf | 12.4.4 | Apache-2.0 | https://github.com/qpdf/qpdf |
 | ImageMagick | 7.1.2-39 | ImageMagick License | https://github.com/ImageMagick/ImageMagick |
-| PDFium (bblanchon build) | 8179 | Apache-2.0 and BSD-3-Clause | https://pdfium.googlesource.com/pdfium |
+| PDFium (bblanchon build) | 8230 | Apache-2.0 and BSD-3-Clause | https://pdfium.googlesource.com/pdfium |
 | Slint | 1.19.1 | Slint Royalty-free License 2.0 | https://slint.dev |
 
 ImageMagick comes with `vcomp140.dll` from the Microsoft Visual C++ Redistributable, and qpdf with its runtime files.

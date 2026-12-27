@@ -42,6 +42,7 @@ try {
     New-Item -ItemType Directory -Force $stage, dist | Out-Null
     Copy-Item $exe (Join-Path $stage "$name.exe")
     Copy-Item bin-tools $stage -Recurse
+    Copy-Item tools\imagemagick-policy.xml (Join-Path $stage 'bin-tools\imagemagick\policy.xml')
     Get-ChildItem $stage -Recurse -Force -Filter .sha256 | Remove-Item -Force
     # ImageMagick needs this Microsoft file, which a fresh Windows does not have.
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

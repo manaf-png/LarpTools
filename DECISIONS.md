@@ -19,7 +19,7 @@ How the app works and why, where the code alone does not show it.
 - Icons are glyphs from the icon font that ships with Windows (Segoe Fluent Icons, or Segoe MDL2
   Assets on Windows 10). No icon files are copied.
 - The clipboard uses `arboard`: Slint has no public clipboard API and the QR tool copies pictures.
-- PDFium is pinned to build 8179, the newest one `pdfium-render` 0.9.8 has bindings for.
+- PDFium is build 8230. `pdfium-render` 0.9.8 has bindings up to 8179, and the PDF tests pass with the newer library.
 - The app loads Windows libraries from System32 only (`/DEPENDENTLOADFLAG` and `SetDefaultDllDirectories`), because
   the portable exe often runs from Downloads, where any website can put a DLL. Its current folder is System32 as well,
   because the bundled programs search that too. So every path in the app must be a full path.

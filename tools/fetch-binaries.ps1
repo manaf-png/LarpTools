@@ -23,8 +23,8 @@ $items = @(
     @{ Name = 'imagemagick'; Url = "$gh/ImageMagick/ImageMagick/releases/download/7.1.2-39/ImageMagick-7.1.2-39-portable-Q16-HDRI-x64.7z"
        Sha = '5b7190371cac57d7670bab39b2b7b346149e918e86462519fcc0f1e1f917a895'
        Files = 'magick.exe', '*.xml', '*.icc', 'LICENSE.txt', 'NOTICE.txt' }
-    @{ Name = 'pdfium'; Url = "$gh/bblanchon/pdfium-binaries/releases/download/chromium%2F8179/pdfium-win-x64.tgz"
-       Sha = '836a77c9053f624839c66010cddea7b675628a36b8831d2330178bb169d241b6'; Files = 'bin\pdfium.dll', 'LICENSE' }
+    @{ Name = 'pdfium'; Url = "$gh/bblanchon/pdfium-binaries/releases/download/chromium%2F8230/pdfium-win-x64.tgz"
+       Sha = '87e9e231c61305fb571cd18e2fa19f9d95a2f3604bd2214a82153da9bfaebdfa'; Files = 'bin\pdfium.dll', 'LICENSE' }
 )
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "wb-fetch-$PID"
@@ -54,6 +54,8 @@ try {
         foreach ($f in $i.Files) { Copy-Item (Join-Path $x $f) $out }
         Set-Content $stamp $i.Sha -Encoding ascii
     }
+    # Our own limits instead of the open policy that ImageMagick ships.
+    Copy-Item (Join-Path $PSScriptRoot 'imagemagick-policy.xml') (Join-Path $dest 'imagemagick\policy.xml')
 } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 "Done: $dest"
 
