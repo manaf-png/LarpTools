@@ -198,7 +198,7 @@ Settings and logs are in `%LOCALAPPDATA%\LarpTools`. Results go to `Downloads\La
 Debug builds can save pictures of their own pages, which is handy after a change to the interface:
 
 ```powershell
-cargo run --manifest-path crates/app/Cargo.toml -- --shots shots dark home Video light PDF
+cargo run --manifest-path crates/app/Cargo.toml -- --shots "$PWD\shots" dark home Video light PDF
 ```
 
 </details>
@@ -234,4 +234,4 @@ Made by [manaf-png](https://github.com/manaf-png), with [Claude](https://github.
 
 The code of LarpTools itself is under the [MIT licence](LICENSE). The bundled programs keep their own licences, some of them GPL: see [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Found a bug or missing something? [Open an issue](../../issues). Thanks for trying the beta 🥐
+Found a bug or missing something? [Open an issue](../../issues). For a security problem, see [SECURITY.md](SECURITY.md). Thanks for trying the beta 🥐
