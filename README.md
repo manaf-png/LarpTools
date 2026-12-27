@@ -54,7 +54,7 @@ Get-FileHash .\LarpTools-<version>-setup.exe
 
 LarpTools is written in Rust. It works on up to six photos, songs or PDFs at once and uses several processor cores for large PDFs.
 
-These are times from before and after that work went in, measured on one PC with a Ryzen 5 5600. Yours may be faster or slower.
+These are times from before and after that work went in, measured with version 1.0.0 on one PC with a Ryzen 5 5600. Yours may be faster or slower.
 
 | Job | Before | Now | |
 |---|---|---|---|
