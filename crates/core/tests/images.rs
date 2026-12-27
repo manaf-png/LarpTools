@@ -349,20 +349,13 @@ fn animated_gif_stays_animated() {
 fn ocr() {
     let d = Dir::new();
     let img = d.0.join("text.png");
-    magick(
-        &[
-            "-background",
-            "white",
-            "-fill",
-            "black",
-            "-font",
-            "Arial",
-            "-pointsize",
-            "48",
-            "label:Meeting at noon\nRoom 204",
-        ],
-        &img,
-    );
+    let ok = d
+        .free_magick()
+        .args(["-background", "white", "-fill", "black", "-font", "Arial", "-pointsize", "48"])
+        .arg("label:Meeting at noon\nRoom 204")
+        .arg(&img)
+        .status();
+    assert!(ok.unwrap().success());
     let r = d.run("image-text", Input::files([img]), |o| {
         o.set("save", Value::Toggle(true));
     });

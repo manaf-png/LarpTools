@@ -145,7 +145,8 @@ fn windows_ocr_reads_a_picture() {
     let d = Dir::new();
     assert!(!win::ocr_languages().is_empty(), "no OCR language is installed on this PC");
     let png = d.0.join("t.png");
-    let ok = std::process::Command::new(Bins::locate().magick)
+    let ok = d
+        .free_magick()
         .args(["-size", "700x120", "-background", "white", "-fill", "black", "-font", "Arial"])
         .args(["-pointsize", "54", "label:Hello workbench 42"])
         .arg(&png)

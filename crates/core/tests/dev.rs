@@ -40,7 +40,7 @@ fn qr() {
     let d = Dir::new();
     let (svg, png) = (d.0.join("q.svg"), d.0.join("q.png"));
     std::fs::write(&svg, &out.save[1].1).unwrap();
-    assert!(std::process::Command::new(d.ctx().bins.magick).arg(&svg).arg(&png).status().unwrap().success());
+    assert!(d.free_magick().arg(&svg).arg(&png).status().unwrap().success());
     let pic = image::open(&png).unwrap().into_rgba8();
     let picture =
         workbench_core::preview::Picture { width: pic.width(), height: pic.height(), rgba: pic.into_raw() };

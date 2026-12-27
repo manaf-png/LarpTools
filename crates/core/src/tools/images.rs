@@ -32,11 +32,37 @@ const fn info(
 
 // ---- ImageMagick ----
 
+/// The largest phone cameras make 200 megapixels, which already take 2.4 GB in ImageMagick.
+const MAX_PIXELS: u64 = 200_000_000;
+
+/// Whether the first bytes are those of an accepted type. ImageMagick knows hundreds more, and
+/// starts other programs for some of them.
+fn is_picture(data: &[u8]) -> bool {
+    let has =
+        |at: usize, want: &[&[u8]]| want.iter().any(|w| data.get(at..).is_some_and(|d| d.starts_with(w)));
+    has(0, &[b"\xFF\xD8\xFF", b"\x89PNG\r\n\x1A\n", b"GIF87a", b"GIF89a", b"BM"])
+        || has(0, &[b"II*\0", b"MM\0*", b"II+\0", b"MM\0+"]) // TIFF
+        || has(0, &[b"RIFF"]) && has(8, &[b"WEBP"])
+        || has(4, &[b"ftyphe", b"ftypmif1", b"ftypmsf1", b"ftypavif", b"ftypavis"]) // HEIC and AVIF
+}
+
 /// Runs `magick <input> <args> <format>:-` and returns the new picture.
 fn magick(ctx: &Ctx, input: &str, data: &[u8], args: &[&str], format: &str) -> Result<Vec<u8>> {
+    if !is_picture(data) {
+        return Err(Error::with(
+            "This file is not a picture, although its name says so.",
+            "The first bytes are not those of a JPG, PNG, WebP, BMP, TIFF, GIF, HEIC or AVIF file.",
+        ));
+    }
+    // Large pictures are worked on in files here, which would stay behind after Cancel.
+    let work = tempdir()?;
     let mut c = Command::new(&ctx.bins.magick);
+    c.env("MAGICK_TEMPORARY_PATH", &work.0);
     c.arg(input).args(args).arg(format!("{format}:-"));
     let out = process::run(ctx, &mut c, Some(data.to_vec()))?;
+    if out.stderr.contains("resources exhausted") {
+        return Err(Error::with("This picture is too large to work on.", out.stderr.trim()));
+    }
     if !out.ok() || out.stdout.is_empty() {
         return Err(Error::with(
             "This picture could not be processed. It may be damaged or use an unusual format.",
@@ -87,6 +113,14 @@ impl Source {
         };
         if matches!(next().as_str(), "LeftTop" | "RightTop" | "RightBottom" | "LeftBottom") {
             std::mem::swap(&mut meta.width, &mut meta.height);
+        }
+        if u64::from(meta.width) * u64::from(meta.height) > MAX_PIXELS {
+            return Err(Error::msg(format!(
+                "{} is too large, with {} x {} pixels. The most is 200 megapixels.",
+                name(path),
+                meta.width,
+                meta.height
+            )));
         }
         Ok(Self { data, meta })
     }
@@ -157,18 +191,23 @@ fn strings<const N: usize>(list: [&str; N]) -> Vec<String> {
 
 /// Decodes a picture, upright, at most `max` in size. Returns the full size too.
 pub fn load(ctx: &Ctx, path: &Path, max: (u32, u32)) -> Result<(Picture, (u32, u32))> {
-    let quick = || -> image::ImageResult<DynamicImage> {
-        let mut d = ImageReader::open(path)?.with_guessed_format()?.into_decoder()?;
-        let turn = d.orientation()?;
-        let mut img = DynamicImage::from_decoder(d)?;
+    let quick = || -> Option<DynamicImage> {
+        let mut d = ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_decoder().ok()?;
+        let (w, h) = d.dimensions();
+        if u64::from(w) * u64::from(h) > MAX_PIXELS || d.total_bytes() > MAX_PIXELS * 4 {
+            return None;
+        }
+        let turn = d.orientation().ok()?;
+        let mut img = DynamicImage::from_decoder(d).ok()?;
         img.apply_orientation(turn);
-        Ok(img)
+        Some(img)
     };
     let img = match quick() {
-        Ok(img) => img,
-        // HEIC, AVIF and rare variants.
-        Err(_) => {
-            let png = magick(ctx, "-[0]", &std::fs::read(path)?, &["-auto-orient", "-depth", "8"], "png")?;
+        Some(img) => img,
+        // HEIC, AVIF, rare variants, and pictures that are too large, which `open` refuses.
+        None => {
+            let s = Source::open(ctx, path)?;
+            let png = magick(ctx, "-[0]", &s.data, &["-auto-orient", "-depth", "8"], "png")?;
             image::load_from_memory(&png).map_err(|e| Error::with("This picture could not be opened.", e))?
         }
     };
@@ -723,7 +762,7 @@ impl Tool for ToGif {
         }
         let delay = format!("{:.0}", o.number("seconds") * 100.0);
         let mut c = Command::new(&ctx.bins.magick);
-        c.current_dir(&work.0).args([
+        c.current_dir(&work.0).env("MAGICK_TEMPORARY_PATH", &work.0).args([
             "-delay",
             &delay,
             "*.png",
@@ -781,7 +820,7 @@ impl Tool for Ocr {
 
     fn run(&self, input: &Input, o: &Options, ctx: &Ctx) -> Result<Output> {
         let src = input.file()?;
-        let text = read_text(ctx, &std::fs::read(src)?, o.choice_id("language"))?;
+        let text = read_text(ctx, &Source::open(ctx, src)?.data, o.choice_id("language"))?;
         let mut out = Output::text(text.clone());
         if text.is_empty() {
             return Ok(out.note("No text was found in this picture."));

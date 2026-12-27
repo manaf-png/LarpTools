@@ -64,6 +64,25 @@ impl Dir {
         probe(&self.ctx(), path).unwrap()
     }
 
+    /// A copy of ImageMagick without the app's policy, for making test pictures of any type.
+    pub fn free_magick(&self) -> Command {
+        let dir = self.0.join("free magick");
+        let program = dir.join("magick.exe");
+        if !dir.exists() {
+            std::fs::create_dir(&dir).unwrap();
+            for e in std::fs::read_dir(Bins::locate().magick.parent().unwrap()).unwrap() {
+                let e = e.unwrap();
+                if e.file_name() != "policy.xml" {
+                    std::fs::copy(e.path(), dir.join(e.file_name())).unwrap();
+                }
+            }
+            let rules = Command::new(&program).args(["-list", "policy"]).output().unwrap();
+            let rules = String::from_utf8_lossy(&rules.stdout).into_owned();
+            assert!(rules.contains("[built-in]") && !rules.contains("Coder"), "{rules}");
+        }
+        Command::new(program)
+    }
+
     /// Runs a tool with some options changed, and checks the shared promises.
     pub fn run(&self, id: &str, input: Input, set: impl FnOnce(&mut Options)) -> Result<Output> {
         let tool = tools::find(id).unwrap_or_else(|| panic!("no tool {id}"));

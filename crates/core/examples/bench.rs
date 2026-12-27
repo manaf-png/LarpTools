@@ -31,10 +31,8 @@ fn main() {
     };
     let photos: Vec<_> = (0..12)
         .map(|i| {
-            let seed = i.to_string();
-            let a =
-                ["-seed", &seed, "-size", "4000x3000", "plasma:fractal", "-blur", "0x1", "-quality", "93"];
-            make(dir.join(format!("photo{i}.jpg")), &bins.magick, &a)
+            let v = format!("testsrc2=size=4000x3000:rate=1,noise=alls=12:all_seed={i}");
+            ff(&format!("photo{i}.jpg"), &["-f", "lavfi", "-i", &v, "-frames:v", "1", "-q:v", "3"])
         })
         .collect();
     let songs: Vec<_> = (0..12)

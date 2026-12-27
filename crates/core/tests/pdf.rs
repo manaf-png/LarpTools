@@ -358,7 +358,8 @@ fn text_and_scans() {
     assert!(r.note.is_none() && r.text.as_ref().unwrap().contains("Line 5"));
     assert_eq!(std::fs::read_to_string(&r.files[0]).unwrap(), r.text.unwrap());
     let img = d.0.join("scan.png");
-    let ok = Command::new(Bins::locate().magick)
+    let ok = d
+        .free_magick()
         .args([
             "-size",
             "900x500",
