@@ -215,3 +215,31 @@ fn every_accepted_type_opens_and_converts() {
         }
     }
 }
+
+/// A GIF with a canvas of this size whose frames are all one pixel large.
+fn tiny_frames(d: &Dir, side: u16, frames: usize) -> PathBuf {
+    let s = side.to_le_bytes();
+    let mut gif = [b"GIF89a", &s[..], &s, &[0x80, 0, 0], &[0, 0, 0, 255, 255, 255]].concat();
+    for _ in 0..frames {
+        gif.extend(b"\x21\xF9\x04\x04\x05\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0");
+    }
+    gif.push(b';');
+    let path = d.0.join(format!("{side}x{frames}.gif"));
+    std::fs::write(&path, gif).unwrap();
+    path
+}
+
+#[test]
+fn animation_bombs_are_refused() {
+    let d = Dir::new();
+    let resize = |file: PathBuf| d.run("resize-images", Input::files([file]), |_| {});
+    for (side, frames, why) in
+        [(10_000, 900, "too large"), (4000, 200, "too large"), (64, 1100, "too many frames")]
+    {
+        let e = resize(tiny_frames(&d, side, frames)).unwrap_err();
+        assert!(e.to_string().contains(why), "{side} {frames}: {e} {}", e.details());
+    }
+    // 300 frames in 720p are fine.
+    let film = d.ffmpeg("film.gif", &["-f", "lavfi", "-i", "color=red:size=1280x720:rate=25:duration=12"]);
+    assert!(resize(film).is_ok());
+}

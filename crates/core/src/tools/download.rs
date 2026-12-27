@@ -59,7 +59,7 @@ fn ytdlp(ctx: &Ctx, temp: &Path) -> Result<Command> {
     c.env("TEMP", temp).env("TMP", temp);
     // The user's own yt-dlp settings and plugins must not change what happens here.
     c.args(["--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-update", "--encoding", "utf-8"]);
-    c.arg("--plugin-dirs").arg(temp.join("plugins"));
+    c.arg("--plugin-dirs").arg(temp.join("plugins")).args(["--use-postprocessor", "OnlyMedia"]);
     let mut deno = std::ffi::OsString::from("deno:");
     deno.push(&ctx.bins.deno);
     c.arg("--js-runtimes").arg(deno).arg("--ffmpeg-location").arg(&ctx.bins.ffmpeg);

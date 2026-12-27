@@ -27,6 +27,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         .0;
     // Windows loads the libraries the exe names from System32 only, never from the folder of the exe.
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    // That does not cover what these load in turn: opengl32 brings GLU32. So they wait until main has
+    // called lock_search_paths, which does.
+    for dll in ["opengl32", "uxtheme", "dwmapi", "dwrite", "mmdevapi", "uiautomationcore"] {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+    }
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
     winresource::WindowsResource::new()
         .set_icon("ui/icon.ico")
         .set("ProductName", name)

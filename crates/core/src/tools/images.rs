@@ -34,6 +34,8 @@ const fn info(
 
 /// The largest phone cameras make 200 megapixels, which already take 2.4 GB in ImageMagick.
 const MAX_PIXELS: u64 = 200_000_000;
+/// All frames of an animation together. A tiny GIF can hold hundreds of huge ones.
+const MAX_FILM: u64 = 500_000_000;
 
 /// Whether the first bytes are those of an accepted type. ImageMagick knows hundreds more, and
 /// starts other programs for some of them.
@@ -92,13 +94,15 @@ impl Source {
     fn open(ctx: &Ctx, path: &Path) -> Result<Self> {
         let data = std::fs::read(path)?;
         // -ping reads the header only, so the size is still the one before rotation.
-        const ASK: &[&str] = &["-format", "%m|%w|%h|%n|%[colorspace]|%[profile:icc]|%[orientation]\n"];
+        const ASK: &[&str] = &["-format", "%m|%w|%h|%n|%[colorspace]|%[profile:icc]|%[orientation]|%W|%H\n"];
         let text = magick(ctx, "-ping", &data, &[&["-"], ASK].concat(), "info").map_err(|e| {
             let details = e.details().to_string();
-            Error::with(
-                format!("{} could not be opened. It may be damaged or not a picture.", name(path)),
-                details,
-            )
+            let why = if details.contains("list length exceeds limit") {
+                "has too many frames. The most is 1000."
+            } else {
+                "could not be opened. It may be damaged or not a picture."
+            };
+            Error::with(format!("{} {why}", name(path)), details)
         })?;
         let text = String::from_utf8_lossy(&text).into_owned();
         let mut f = text.lines().next().unwrap_or_default().split('|');
@@ -120,6 +124,15 @@ impl Source {
                 name(path),
                 meta.width,
                 meta.height
+            )));
+        }
+        // Frames of an animation are filled up to the size of the whole canvas.
+        let mut side = |own: u32| u64::from(next().parse().unwrap_or(0).max(own));
+        let canvas = side(meta.width) * side(meta.height);
+        if canvas > MAX_PIXELS || meta.frames > 1 && canvas * u64::from(meta.frames) > MAX_FILM {
+            return Err(Error::msg(format!(
+                "{} is too large. Its frames are too big or too many.",
+                name(path)
             )));
         }
         Ok(Self { data, meta })
