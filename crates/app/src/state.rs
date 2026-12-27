@@ -495,7 +495,11 @@ impl State {
         let bins = self.bins.clone();
         std::thread::spawn(move || {
             let ctx = Ctx::quiet(bins);
-            let run = process::run(&ctx, Command::new(&ctx.bins.ytdlp).arg("-U"), None);
+            let run = process::run(
+                &ctx,
+                Command::new(&ctx.bins.ytdlp).args(["--ignore-config", "--no-plugin-dirs", "-U"]),
+                None,
+            );
             let text = match run {
                 Ok(o) if o.ok() => o.text().lines().last().unwrap_or("yt-dlp is up to date.").to_string(),
                 Ok(_) => "yt-dlp could not be updated. Check the internet connection and try again.".into(),
