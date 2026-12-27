@@ -135,7 +135,8 @@ fn keep_tags(
 
 fn cover(ctx: &Ctx, src: &Path) -> Result<Vec<u8>> {
     let mut c = Command::new(&ctx.bins.ffmpeg);
-    c.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-i"]).arg(src);
+    c.args(["-hide_banner", "-nostdin", "-loglevel", "error"]);
+    ffmpeg::input(&mut c, src);
     c.args(["-map", "0:v:0", "-c", "copy", "-frames:v", "1", "-f", "image2pipe", "pipe:1"]);
     Ok(process::run(ctx, &mut c, None)?.stdout)
 }
@@ -171,7 +172,7 @@ fn filtered(
     let ext = src.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     let out = ctx.output(src, suffix, &ext)?;
     let mut c = ffmpeg::command(ctx, "info");
-    c.arg("-i").arg(src);
+    ffmpeg::input(&mut c, src);
     let _tags = keep_tags(ctx, &mut c, src, p, &ext)?;
     c.args(["-af", filter]);
     same_format(&mut c, src, p);
@@ -204,7 +205,7 @@ const TARGET: &str = "I=-16:TP=-1.5:LRA=11:print_format=json";
 /// First pass: how loud is it, after `before` filters?
 fn measure(ctx: &Ctx, src: &Path, p: &Probe, before: &str, span: (f32, f32)) -> Result<Loudness> {
     let mut c = ffmpeg::command(ctx, "info");
-    c.arg("-i").arg(src).args(["-map", "0:a:0", "-af", &format!("{before}loudnorm={TARGET}")]);
+    ffmpeg::input(&mut c, src).args(["-map", "0:a:0", "-af", &format!("{before}loudnorm={TARGET}")]);
     c.args(["-f", "null", "-"]);
     let log = ffmpeg::run_span(ctx, &mut c, src, p.duration, span)?.stderr;
     let v = loudness_json(&log).ok_or_else(|| Error::with("The loudness could not be measured.", &log))?;
@@ -271,7 +272,7 @@ impl Tool for Convert {
         ctx.need_space(src, (p.duration * 200_000.0) as u64)?;
         let out = ctx.output(src, "", format.ext())?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.arg("-i").arg(src);
+        ffmpeg::input(&mut c, src);
         let _tags = keep_tags(ctx, &mut c, src, &p, format.ext())?;
         encode_args(&mut c, format, kbps);
         let rate = match o.choice("rate") {
@@ -502,7 +503,7 @@ impl Tool for Merge {
         let (mut graph, mut pads) = (String::new(), String::new());
         for (i, (file, p)) in input.files.iter().zip(&probes).enumerate() {
             need_audio(p, file)?;
-            c.arg("-i").arg(file);
+            ffmpeg::input(&mut c, file);
             let pad = if gap > 0.0 && i + 1 < probes.len() {
                 format!(",apad=pad_dur={gap}")
             } else {

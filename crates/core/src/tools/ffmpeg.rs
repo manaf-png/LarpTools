@@ -18,6 +18,16 @@ pub fn command(ctx: &Ctx, level: &str) -> Command {
     c
 }
 
+/// The media containers behind the accepted extensions, and GIF, by ffmpeg's names.
+const CONTAINERS: &str =
+    "aac,aiff,asf,avi,flac,flv,gif,loas,m4v,matroska,mov,mp3,mpeg,mpegts,mpegvideo,ogg,w64,wav";
+
+/// Adds a file from the user. A playlist or script renamed to .mp4 could make ffmpeg open other
+/// files or contact other computers, so only `CONTAINERS` are read.
+pub fn input<'a>(c: &'a mut Command, path: &Path) -> &'a mut Command {
+    c.args(["-format_whitelist", CONTAINERS, "-i"]).arg(path)
+}
+
 /// Runs ffmpeg and reports progress against `duration` seconds of output,
 /// mapped into `span` of the whole job.
 pub fn run_span(

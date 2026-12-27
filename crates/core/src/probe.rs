@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::ctx::Ctx;
 use crate::error::{Error, Result};
 use crate::process;
+use crate::tools::ffmpeg;
 
 #[derive(Debug, Clone, Default)]
 pub struct Video {
@@ -66,13 +67,9 @@ impl Video {
 pub fn probe(ctx: &Ctx, path: &Path) -> Result<Probe> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     std::fs::metadata(path)?;
-    let out = process::run(
-        ctx,
-        Command::new(&ctx.bins.ffprobe)
-            .args(["-v", "error", "-show_format", "-show_streams", "-of", "json", "-i"])
-            .arg(path),
-        None,
-    )?;
+    let mut c = Command::new(&ctx.bins.ffprobe);
+    c.args(["-v", "error", "-show_format", "-show_streams", "-of", "json"]);
+    let out = process::run(ctx, ffmpeg::input(&mut c, path), None)?;
     let damaged = || {
         Error::with(
             format!("{name} could not be read. It may be damaged or not a media file."),

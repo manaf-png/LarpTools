@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use crate::ctx::Ctx;
 use crate::error::{Error, Result};
 use crate::process;
+use crate::tools::ffmpeg;
 
 /// Raw RGBA pixels.
 #[derive(Debug, Clone, Default)]
@@ -26,8 +27,8 @@ pub fn fit(w: u32, h: u32, max_w: u32, max_h: u32) -> (u32, u32) {
 
 fn base(ctx: &Ctx, path: &Path, at: f64) -> Command {
     let mut c = Command::new(&ctx.bins.ffmpeg);
-    c.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-ss", &format!("{at:.3}"), "-i"]);
-    c.arg(path);
+    c.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-ss", &format!("{at:.3}")]);
+    ffmpeg::input(&mut c, path);
     c
 }
 

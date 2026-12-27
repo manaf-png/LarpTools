@@ -54,7 +54,7 @@ fn reencode(ctx: &Ctx, src: &Path, p: &Probe, suffix: &str, crf: u32, filter: &s
     ctx.need_space(src, p.size)?;
     let out = ctx.output(src, suffix, "mp4")?;
     let mut c = ffmpeg::command(ctx, "error");
-    c.arg("-i").arg(src).args(["-map", "0:V:0", "-map", "0:a:0?", "-vf", filter]);
+    ffmpeg::input(&mut c, src).args(["-map", "0:V:0", "-map", "0:a:0?", "-vf", filter]);
     h264(&mut c, crf);
     ffmpeg::run(ctx, c.arg(out.path()), src, p.duration)?;
     out.commit()
@@ -111,7 +111,14 @@ impl Tool for Compress {
         ctx.need_space(src, p.size)?;
         let out = ctx.output(src, "-compressed", "mp4")?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.arg("-i").arg(src).args(["-map", "0:V:0", "-map", "0:a:0?", "-vf", &video_filter(v, &[&scale])]);
+        ffmpeg::input(&mut c, src).args([
+            "-map",
+            "0:V:0",
+            "-map",
+            "0:a:0?",
+            "-vf",
+            &video_filter(v, &[&scale]),
+        ]);
         h264(&mut c, crf);
         c.args(["-b:a", "128k"]);
         ffmpeg::run(ctx, c.arg(out.path()), src, p.duration)?;
@@ -226,7 +233,7 @@ impl Tool for Convert {
         let copy_a = o.on("copy") && p.audio.as_ref().is_some_and(|a| to.holds_audio(&a.codec));
         let out = ctx.output(src, "", to.ext())?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.args(["-fflags", "+genpts", "-i"]).arg(src).args(["-map", "0:V:0", "-map", "0:a?"]);
+        ffmpeg::input(c.args(["-fflags", "+genpts"]), src).args(["-map", "0:V:0", "-map", "0:a?"]);
         if copy_v {
             c.args(["-c:v", "copy"]);
             if v.codec == "hevc" && matches!(to, Container::Mp4 | Container::Mov) {
@@ -315,7 +322,7 @@ impl Tool for Trim {
         let ext = if fast { ext_of(src) } else { "mp4".into() };
         let out = ctx.output(src, "-trimmed", &ext)?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.args(["-ss", &format!("{start:.3}"), "-i"]).arg(src);
+        ffmpeg::input(c.args(["-ss", &format!("{start:.3}")]), src);
         c.args(["-t", &format!("{:.3}", end - start)]);
         if fast {
             c.args(["-map", "0:V:0", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero"]);
@@ -401,7 +408,7 @@ impl Tool for Mute {
         ctx.need_space(src, p.size)?;
         let out = ctx.output(src, "-muted", &ext_of(src))?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.arg("-i").arg(src).args(["-map", "0", "-map", "-0:a", "-map", "-0:d?", "-c", "copy"]);
+        ffmpeg::input(&mut c, src).args(["-map", "0", "-map", "-0:a", "-map", "-0:d?", "-c", "copy"]);
         ffmpeg::run(ctx, c.arg(out.path()), src, p.duration)?;
         let done = Output::file(out.commit()?);
         Ok(if p.audio.is_none() { done.note("This video had no sound to begin with.") } else { done })
@@ -471,8 +478,8 @@ impl Tool for ToGif {
         let sample = len.min(1.0);
         let f = Self::filter(o, p.video.as_ref()?);
         let mut c = ffmpeg::command(ctx, "error");
-        c.args(["-ss", &format!("{:.3}", start + (len - sample) / 2.0), "-t", &format!("{sample:.3}"), "-i"]);
-        c.arg(src).args(["-an", "-filter_complex"]);
+        c.args(["-ss", &format!("{:.3}", start + (len - sample) / 2.0), "-t", &format!("{sample:.3}")]);
+        ffmpeg::input(&mut c, src).args(["-an", "-filter_complex"]);
         c.arg(format!("[0:V:0]{f},split[a][b];[a]{PALETTE}[p];[b][p]{USE_PALETTE}"));
         // Progress would land in the same pipe as the picture.
         c.args(["-progress", "pipe:2", "-f", "gif", "pipe:1"]);
@@ -491,13 +498,13 @@ impl Tool for ToGif {
         // Two passes, so long clips are not held in memory.
         let palette = ctx.output(src, "", "png")?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.args(["-ss", &ss, "-t", &t, "-i"]).arg(src).args(["-an", "-map", "0:V:0"]);
+        ffmpeg::input(c.args(["-ss", &ss, "-t", &t]), src).args(["-an", "-map", "0:V:0"]);
         c.args(["-vf", &format!("{f},{PALETTE}"), "-frames:v", "1", "-update", "1"]).arg(palette.path());
         ffmpeg::run_span(ctx, &mut c, src, end - start, (0.0, 0.4))?;
         ctx.progress(0.4, "");
         let out = ctx.output(src, "", "gif")?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.args(["-ss", &ss, "-t", &t, "-i"]).arg(src).arg("-i").arg(palette.path());
+        ffmpeg::input(c.args(["-ss", &ss, "-t", &t]), src).arg("-i").arg(palette.path());
         c.args(["-an", "-filter_complex", &format!("[0:V:0]{f}[x];[x][1:v]{USE_PALETTE}")]);
         c.args(["-loop", if o.on("loop") { "0" } else { "-1" }]).arg(out.path());
         ffmpeg::run_span(ctx, &mut c, src, end - start, (0.4, 1.0))?;
@@ -548,7 +555,7 @@ impl Tool for ExtractAudio {
         );
         let out = ctx.output(src, "", format.ext())?;
         let mut c = ffmpeg::command(ctx, "error");
-        c.arg("-i").arg(src).args(["-map", "0:a:0", "-vn"]);
+        ffmpeg::input(&mut c, src).args(["-map", "0:a:0", "-vn"]);
         if same {
             c.args(["-c:a", "copy"]);
         } else {
@@ -593,7 +600,7 @@ impl Tool for Speed {
         let out = ctx.output(src, &format!("-{speed}x"), "mp4")?;
         let fps = if v.fps_value() > 0.0 { format!("fps={}", v.fps) } else { String::new() };
         let mut c = ffmpeg::command(ctx, "error");
-        c.arg("-i").arg(src).args(["-map", "0:V:0", "-map", "0:a:0?"]);
+        ffmpeg::input(&mut c, src).args(["-map", "0:V:0", "-map", "0:a:0?"]);
         c.args(["-vf", &video_filter(v, &[&format!("setpts=PTS/{speed}"), &fps, EVEN])]);
         if let Some(a) = &p.audio {
             c.args(["-af", &speed_filter(speed, o.on("pitch"), a.sample_rate)]);
@@ -646,7 +653,7 @@ impl Tool for Merge {
         let mut c = ffmpeg::command(ctx, "error");
         let (mut graph, mut pads) = (String::new(), String::new());
         for (i, (file, p)) in input.files.iter().zip(&probes).enumerate() {
-            c.arg("-i").arg(file);
+            ffmpeg::input(&mut c, file);
             let fit = format!(
                 "scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,pad={w}:{h}:-1:-1,setsar=1,fps={fps},format=yuv420p"
             );
@@ -845,7 +852,12 @@ impl Tool for ExtractFrames {
                 )));
             }
             let out = ctx.output(src, "-frame", ext)?;
-            c.args(["-ss", &format!("{at:.3}"), "-i"]).arg(src).args(["-map", "0:V:0", "-frames:v", "1"]);
+            ffmpeg::input(c.args(["-ss", &format!("{at:.3}")]), src).args([
+                "-map",
+                "0:V:0",
+                "-frames:v",
+                "1",
+            ]);
             c.args(["-vf", &video_filter(v, &["setsar=1"]), "-q:v", "2", "-update", "1"]).arg(out.path());
             ffmpeg::run(ctx, &mut c, src, 0.0)?;
             return Ok(Output::file(out.commit()?));
@@ -859,7 +871,13 @@ impl Tool for ExtractFrames {
             _ => String::new(),
         };
         let out = ctx.output_folder(src, "-frames")?;
-        c.arg("-i").arg(src).args(["-map", "0:V:0", "-an", "-vf", &video_filter(v, &[&select, "setsar=1"])]);
+        ffmpeg::input(&mut c, src).args([
+            "-map",
+            "0:V:0",
+            "-an",
+            "-vf",
+            &video_filter(v, &[&select, "setsar=1"]),
+        ]);
         c.args(["-fps_mode", "passthrough", "-q:v", "2", "-frames:v", &count.max(1).to_string()]);
         // The name is a pattern for ffmpeg, so a % in the folder must be doubled.
         let mut pattern = std::ffi::OsString::new();
@@ -921,7 +939,7 @@ impl Tool for Reverse {
             // The last piece of the clip comes first.
             let start = len * (pieces - 1 - i) as f64;
             let mut c = ffmpeg::command(ctx, "error");
-            c.args(["-ss", &format!("{start:.6}"), "-t", &format!("{len:.6}"), "-i"]).arg(src);
+            ffmpeg::input(c.args(["-ss", &format!("{start:.6}"), "-t", &format!("{len:.6}")]), src);
             c.args(["-map", "0:V:0", "-map", "0:a:0?"]);
             c.args(["-vf", &video_filter(v, &["reverse", EVEN]), "-af", "areverse"]);
             c.args(["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-bf", "0"]);
